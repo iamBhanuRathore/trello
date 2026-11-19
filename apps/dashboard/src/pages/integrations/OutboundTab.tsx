@@ -16,7 +16,7 @@ import {
   updateOutbound,
   type OutboundIntegration,
 } from './lib/integrationsApi';
-import { OutboundFormDialog } from './OutboundFormDialog';
+import { OutboundForm } from './OutboundForm';
 import { OutboundRunsDialog } from './OutboundRunsDialog';
 import { draftFromIntegration, emptyOutboundDraft, triggerLabel } from './lib/outboundState';
 
@@ -129,18 +129,31 @@ export function OutboundTab() {
               and retry on network or 5xx failures.
             </p>
           </div>
-          <Button
-            size="sm"
-            className="shrink-0 gap-1.5 text-xs"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" /> New integration
-          </Button>
+          {!(formOpen && !editing) && (
+            <Button
+              size="sm"
+              className="shrink-0 gap-1.5 text-xs"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" /> New integration
+            </Button>
+          )}
         </div>
       </section>
+
+      {formOpen && !editing && (
+        <OutboundForm
+          key="new"
+          mode="create"
+          initialDraft={initialDraft}
+          pending={pending}
+          onCancel={closeForm}
+          onSubmit={(payload) => createMutation.mutate(payload)}
+        />
+      )}
 
       {isLoading ? (
         <div className="space-y-3" aria-busy="true">
@@ -150,7 +163,7 @@ export function OutboundTab() {
         </div>
       ) : isError ? (
         <QueryError message="Couldn't load outbound integrations." onRetry={() => refetch()} />
-      ) : integrations.length === 0 ? (
+      ) : integrations.length === 0 && !formOpen ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border bg-muted/10 p-10 text-center">
           <Send className="h-7 w-7 text-muted-foreground/40" />
           <p className="text-sm font-medium">No outbound integrations yet</p>
@@ -162,6 +175,18 @@ export function OutboundTab() {
       ) : (
         <div className="space-y-3">
           {integrations.map((integration) => {
+            if (formOpen && editing?.id === integration.id) {
+              return (
+                <OutboundForm
+                  key={integration.id}
+                  mode="edit"
+                  initialDraft={initialDraft}
+                  pending={pending}
+                  onCancel={closeForm}
+                  onSubmit={(payload) => updateMutation.mutate(payload)}
+                />
+              );
+            }
             const moduleLabel =
               API_MODULES.find((m) => m.id === integration.sourceModule)?.label ??
               integration.sourceModule;
@@ -269,20 +294,6 @@ export function OutboundTab() {
             );
           })}
         </div>
-      )}
-
-      {formOpen && (
-        <OutboundFormDialog
-          key={editing?.id ?? 'new'}
-          open={formOpen}
-          mode={editing ? 'edit' : 'create'}
-          initialDraft={initialDraft}
-          pending={pending}
-          onClose={closeForm}
-          onSubmit={(payload) =>
-            editing ? updateMutation.mutate(payload) : createMutation.mutate(payload)
-          }
-        />
       )}
 
       <OutboundRunsDialog integration={runsFor} onClose={() => setRunsFor(null)} />

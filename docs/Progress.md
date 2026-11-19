@@ -137,6 +137,7 @@ Append one entry per work session. Keep entries short — a few lines, not a ful
 - What's next: run the DB-backed suites against `bun run test` with the test database up; production deploy needs `INTEGRATION_SECRET_KEY` set.
 - Follow-up (same day): Vite resolves `@boardly/ui` subpaths through explicit prefix aliases, and the missing `@boardly/ui/tabs` entry made the hub page fail at dev/build time. Added the alias and verified `bun run build`; a catch-all alias cannot cover new subpaths.
 - Demo data: `db:seed` now seeds `seedIntegrationExamples.ts` after the Acme org — connected Slack app, a scoped API key (secret printed once), two live inbound URLs pre-bound to a list/card, one complete outbound CRM mapping, and one event-webhook subscription. Outbound/webhook examples ship inactive because they target `example.com`; idempotent by name/label/URL and skipped in production without `BOARDLY_SEED_PRODUCTION=1`.
+- UX fix: outbound create/edit is now an inline panel in the Outbound tab (rendered in place of the edited row) instead of a `max-h-[68vh]` modal. The page scrolls naturally, Save is disabled while an edit is pristine, and Cmd/Ctrl+Enter / Esc work without trapping focus.
 
 ### 2026-10-09 — Boot-migration ledger + Postgres notice suppression
 
