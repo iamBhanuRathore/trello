@@ -6,7 +6,7 @@
  * Keep this file dependency-free so both runtimes can import it directly.
  */
 
-export type ApiModuleId = 'cards' | 'boards' | 'projects' | 'comments';
+export type ApiModuleId = 'cards' | 'boards' | 'projects' | 'comments' | 'users';
 
 export type ApiFieldType = 'string' | 'text' | 'uuid' | 'number' | 'boolean' | 'date' | 'datetime';
 
@@ -119,6 +119,24 @@ export const API_MODULES: readonly ApiModuleDefinition[] = [
       field('updatedAt', 'Updated at', 'datetime', { readOnly: true, filterable: true }),
     ],
   },
+  {
+    id: 'users',
+    label: 'People',
+    description: 'Organization members synced from an identity provider, HRIS or CRM.',
+    slug: 'users',
+    fields: [
+      field('id', 'ID', 'uuid', { readOnly: true, filterable: true }),
+      field('email', 'Email', 'string', { requiredOnCreate: true, filterable: true }),
+      field('name', 'Name', 'string', { requiredOnCreate: true, filterable: true }),
+      field('role', 'Role', 'string', { filterable: true }),
+      field('status', 'Status', 'string', { filterable: true }),
+      field('avatarUrl', 'Avatar URL', 'string'),
+      field('timezone', 'Timezone', 'string'),
+      field('lastLoginAt', 'Last sign-in', 'datetime', { readOnly: true }),
+      field('createdAt', 'Created at', 'datetime', { readOnly: true, filterable: true }),
+      field('updatedAt', 'Updated at', 'datetime', { readOnly: true, filterable: true }),
+    ],
+  },
 ] as const;
 
 export const API_MODULE_IDS: readonly ApiModuleId[] = API_MODULES.map((m) => m.id);
@@ -176,6 +194,12 @@ export const OUTBOUND_TRIGGERS: Record<ApiModuleId, readonly OutboundTrigger[]> 
     { id: 'project.updated', label: 'Project updated' },
   ],
   comments: [{ id: 'card.commented', label: 'Comment created' }],
+  users: [
+    { id: 'user.created', label: 'Member added' },
+    { id: 'user.updated', label: 'Member updated' },
+    { id: 'user.deactivated', label: 'Member deactivated' },
+    { id: 'user.removed', label: 'Member removed' },
+  ],
 };
 
 export function getOutboundTriggers(moduleId: string): readonly OutboundTrigger[] {

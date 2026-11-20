@@ -114,8 +114,8 @@ export function ApiKeysTab() {
           <div className="min-w-0 space-y-1">
             <h2 className="text-sm font-semibold">Public REST API</h2>
             <p className="text-xs text-muted-foreground">
-              Scoped keys for cards, boards, projects and comments. Limits reset monthly at 00:00
-              UTC.
+              Scoped keys for cards, boards, projects, comments and people. Limits reset monthly at
+              00:00 UTC.
             </p>
             <p className="break-all pt-1 font-mono text-[11px] text-muted-foreground">
               {baseApiUrl()}/public

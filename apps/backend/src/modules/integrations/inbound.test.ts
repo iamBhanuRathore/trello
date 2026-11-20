@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import postgres from 'postgres';
 import * as schema from '../../db/schema/index';
 import type { Database } from '../../db/index';
@@ -35,7 +35,9 @@ describe('Inbound webhook endpoints', () => {
   let listToken: string;
   let boardToken: string;
   let commentToken: string;
+  let userToken: string;
   let cardEndpointId: string;
+  let syncedPersonEmail: string;
 
   beforeAll(async () => {
     client = postgres(TEST_DB_URL, { max: 1 });
@@ -95,11 +97,19 @@ describe('Inbound webhook endpoints', () => {
       createdBy: userId,
     });
     commentToken = tokenFromUrl(commentEndpoint.url);
+
+    const userEndpoint = await createInboundEndpoint(db, orgId, {
+      label: 'People sync',
+      targetModule: 'users',
+      createdBy: userId,
+    });
+    userToken = tokenFromUrl(userEndpoint.url);
   });
 
   afterAll(async () => {
     await deleteTestOrg(db, orgId);
     await deleteTestUser(db, userEmail);
+    if (syncedPersonEmail) await deleteTestUser(db, syncedPersonEmail);
     await client.end();
   });
 
@@ -182,6 +192,53 @@ describe('Inbound webhook endpoints', () => {
       .where(eq(schema.comments.id, (result.body as { id: string }).id));
     expect(created?.cardId).toBe(cardId);
     expect(created?.userId).toBe(userId);
+  });
+
+  it('syncs people by email: creates, then updates the same member', async () => {
+    syncedPersonEmail = uniqueTestEmail('inbound_person');
+    const first = await receiveInbound(db, userToken, {
+      email: syncedPersonEmail,
+      name: 'Inbound Person',
+      role: 'viewer',
+    });
+    expect(first.statusCode).toBe(201);
+    expect(first.body).toMatchObject({ type: 'user' });
+
+    const second = await receiveInbound(db, userToken, {
+      email: syncedPersonEmail,
+      name: 'Inbound Person Renamed',
+    });
+    expect(second.statusCode).toBe(200);
+    expect((second.body as { id: string }).id).toBe((first.body as { id: string }).id);
+
+    const [person] = await db
+      .select({
+        id: schema.users.id,
+        name: schema.users.name,
+        role: schema.organizationMembers.role,
+        status: schema.organizationMembers.status,
+      })
+      .from(schema.users)
+      .innerJoin(schema.organizationMembers, eq(schema.organizationMembers.userId, schema.users.id))
+      .where(
+        and(
+          eq(schema.users.email, syncedPersonEmail),
+          eq(schema.organizationMembers.organizationId, orgId)
+        )
+      );
+    expect(person?.name).toBe('Inbound Person Renamed');
+    expect(person?.role).toBe('viewer');
+    expect(person?.status).toBe('active');
+  });
+
+  it('rejects privileged roles over an inbound people URL', async () => {
+    await expect(
+      receiveInbound(db, userToken, {
+        email: uniqueTestEmail('inbound_admin'),
+        name: 'Would-be admin',
+        role: 'org_admin',
+      })
+    ).rejects.toThrow(/member or viewer/);
   });
 
   it('rejects unknown tokens and disabled endpoints', async () => {

@@ -18,6 +18,7 @@ import { checkAndReserveSeatSlot } from '../billing/service';
 import { errorMessage, errorStatus } from '../../lib/errors';
 import type { RefreshContext } from '../auth/service';
 import { httpError, ALLOWED_ORG_ROLES, type AllowedOrgRole, hashInviteToken } from './org-common';
+import { emitUserEvent } from '../../lib/user-events';
 
 // ─── inviteMember ───────────────────────────────────────────────────────────────────
 export async function inviteMember(
@@ -278,6 +279,8 @@ export async function inviteMember(
       })
     ).text,
   }).catch((err: unknown) => logger.error({ err }, 'Invite email send failed silently'));
+
+  emitUserEvent('user.created', orgId, result.user.id, invitedBy || 'system');
 
   return result;
 }

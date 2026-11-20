@@ -10,6 +10,14 @@ import { consumeGlobalHit, consumeModuleHit } from './quota';
 import { requireApiScope, type PublicApiContext } from './api-key-auth';
 import { pickAllowed, readFields, validateWriteBody, writeFields } from './serializers';
 import { publicApiRoutes } from './routes';
+import {
+  assertSyncRole,
+  assertSyncStatus,
+  normalizeSyncEmail,
+  publicUpsertUser,
+  publicUpdateUser,
+} from './users-service';
+import { getApiModuleFields } from '@boardly/shared-types';
 
 const TEST_DB_URL =
   process.env['DATABASE_TEST_URL'] ??
@@ -19,8 +27,10 @@ describe('Public API enforcement', () => {
   let client: ReturnType<typeof postgres>;
   let db: Database;
   let orgId: string;
+  let adminUserId: string;
   let userEmail: string;
   let keyId: string;
+  const syncedEmails: string[] = [];
 
   beforeAll(async () => {
     client = postgres(TEST_DB_URL, { max: 1 });
@@ -28,7 +38,7 @@ describe('Public API enforcement', () => {
 
     const email = uniqueTestEmail('public_api');
     userEmail = email;
-    const { organization } = await signUp(db, {
+    const { organization, user } = await signUp(db, {
       name: 'Public API Admin',
       email,
       password: 'pass',
@@ -36,6 +46,7 @@ describe('Public API enforcement', () => {
       orgSlug: uniqueTestSlug('public-api-org'),
     });
     orgId = organization.id;
+    adminUserId = user.id;
 
     const key = await generateApiKey(db, orgId, {
       name: 'Enforcement key',
@@ -49,6 +60,7 @@ describe('Public API enforcement', () => {
 
   afterAll(async () => {
     await deleteTestOrg(db, orgId);
+    for (const email of syncedEmails) await deleteTestUser(db, email);
     await deleteTestUser(db, userEmail);
     await client.end();
   });
@@ -165,7 +177,7 @@ describe('Public API enforcement', () => {
     expect(() =>
       validateWriteBody(
         'cards',
-        { title: 'T', listId: crypto.randomUUID(), isArchived: true },
+        { title: 'T', listId: crypto.randomUUID(), dueDate: '2026-01-01T00:00:00Z' },
         allowed,
         'create'
       )
@@ -185,6 +197,81 @@ describe('Public API enforcement', () => {
     );
     expect(ok.title).toBe('T');
     expect(ok.description).toBeNull();
+  });
+
+  it('exposes people fields and validates sync inputs', () => {
+    const fields = getApiModuleFields('users').map((f) => f.id);
+    expect(fields).toEqual(
+      expect.arrayContaining(['email', 'name', 'role', 'status', 'avatarUrl', 'timezone'])
+    );
+    expect(assertSyncRole('viewer')).toBe('viewer');
+    expect(assertSyncRole(undefined)).toBe('member');
+    expect(() => assertSyncRole('org_admin')).toThrow(/member or viewer/);
+    expect(assertSyncStatus(undefined, 'create')).toBe('active');
+    expect(assertSyncStatus('invited', 'create')).toBe('invited');
+    expect(() => assertSyncStatus('invited', 'update')).toThrow(/cannot be set back/);
+    expect(() => assertSyncStatus('owner', 'update')).toThrow(/invited, active or deactivated/);
+    expect(normalizeSyncEmail('  Person@Example.COM ')).toBe('person@example.com');
+    expect(() => normalizeSyncEmail('not-an-email')).toThrow(/valid email/);
+  });
+
+  it('upserts people by email and keeps omitted role/status unchanged', async () => {
+    const email = uniqueTestEmail('sync_person');
+    syncedEmails.push(email);
+
+    const created = await publicUpsertUser(
+      db,
+      orgId,
+      { email, name: 'Sync Person', role: 'viewer' },
+      adminUserId
+    );
+    expect(created.created).toBe(true);
+    expect(created.user).toMatchObject({ role: 'viewer', status: 'active', name: 'Sync Person' });
+
+    const updated = await publicUpsertUser(
+      db,
+      orgId,
+      { email, name: 'Sync Person 2' },
+      adminUserId
+    );
+    expect(updated.created).toBe(false);
+    expect(updated.user).toMatchObject({ role: 'viewer', status: 'active', name: 'Sync Person 2' });
+
+    // A repeat invite for someone already in the org must not silently no-op.
+    await expect(
+      publicUpsertUser(db, orgId, { email, name: 'Sync Person 2', status: 'invited' }, adminUserId)
+    ).rejects.toThrow(/already a member/);
+
+    await expect(
+      publicUpdateUser(db, orgId, created.user.id, { email: 'other@example.com' }, adminUserId)
+    ).rejects.toThrow(/immutable/);
+
+    const deactivated = await publicUpdateUser(
+      db,
+      orgId,
+      created.user.id,
+      { status: 'deactivated' },
+      adminUserId
+    );
+    expect(deactivated.status).toBe('deactivated');
+
+    const reactivated = await publicUpdateUser(
+      db,
+      orgId,
+      created.user.id,
+      { status: 'active' },
+      adminUserId
+    );
+    expect(reactivated.status).toBe('active');
+
+    await expect(
+      publicUpsertUser(
+        db,
+        orgId,
+        { email: uniqueTestEmail('sync_admin'), name: 'Admin by sync', role: 'org_admin' },
+        adminUserId
+      )
+    ).rejects.toThrow(/member or viewer/);
   });
 });
 

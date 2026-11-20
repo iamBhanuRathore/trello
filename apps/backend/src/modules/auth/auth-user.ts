@@ -4,6 +4,7 @@ import { users, organizationMembers } from '../../db/schema/index';
 import { cachedTTL, userCacheKey, bumpUserCache } from '../../lib/cache';
 import { httpError } from './auth-common';
 import { revokeAllUserSessions } from './auth-tokens';
+import { emitUserEvent } from '../../lib/user-events';
 
 // ─── getMe ────────────────────────────────────────────────────────────────────
 export async function getMe(db: Database, userId: string) {
@@ -98,6 +99,16 @@ export async function updateProfile(db: Database, userId: string, input: UpdateP
 
   if (Object.keys(updateData).length > 0) {
     await db.update(users).set(updateData).where(eq(users.id, userId));
+
+    // Profile fields are account-global, so every org the person belongs to
+    // gets its own event (each tenant's integrations only see their members).
+    const memberships = await db
+      .select({ organizationId: organizationMembers.organizationId })
+      .from(organizationMembers)
+      .where(and(eq(organizationMembers.userId, userId), isNull(organizationMembers.deletedAt)));
+    for (const membership of memberships) {
+      emitUserEvent('user.updated', membership.organizationId, userId, userId);
+    }
   }
 
   await bumpUserCache(userId);

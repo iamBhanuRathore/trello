@@ -106,8 +106,8 @@ export function InboundTab() {
           <div className="min-w-0 space-y-1">
             <h2 className="text-sm font-semibold">Inbound webhook URLs</h2>
             <p className="text-xs text-muted-foreground">
-              POST JSON to a tokenized URL to create cards, boards, projects or comments. Unknown
-              fields are ignored; invalid fields return 422.
+              POST JSON to a tokenized URL to create cards, boards, projects, comments or people.
+              Unknown fields are ignored; invalid fields return 422.
             </p>
           </div>
           {!creating && (

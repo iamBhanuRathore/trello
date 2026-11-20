@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { KeyRound } from 'lucide-react';
 import { ApiKeyScopeMatrix } from './ApiKeyScopeMatrix';
 import { ApiKeyFieldsDialog } from './ApiKeyFieldsDialog';
+import { API_MODULES } from '@boardly/shared-types';
 import type { ScopeDraft } from './lib/scopeState';
 import {
   configuredModuleCount,
@@ -133,7 +134,7 @@ export function ApiKeyCreateForm({ pending, onCreate, onCancel }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label className="text-xs font-medium">Module permissions</Label>
             <span className="text-[11px] text-muted-foreground">
-              {configured} of 4 modules configured
+              {configured} of {API_MODULES.length} modules configured
             </span>
           </div>
           <ApiKeyScopeMatrix

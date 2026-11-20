@@ -26,6 +26,7 @@ import {
   runOutboundIntegration,
 } from './outbound-engine';
 import { outboundIntegrations } from '../../db/schema/index';
+import { publicUpsertUser } from '../public-api/users-service';
 
 const TEST_DB_URL =
   process.env['DATABASE_TEST_URL'] ??
@@ -128,6 +129,8 @@ describe('Outbound engine', () => {
   let lastAuth: string | null = null;
   let lastBody: Record<string, unknown> | null = null;
   const previousAllowHttp = env.ALLOW_HTTP_WEBHOOKS;
+  let adminUserId: string;
+  let syncedPersonEmail: string | null = null;
 
   beforeAll(async () => {
     env.ALLOW_HTTP_WEBHOOKS = true;
@@ -161,7 +164,7 @@ describe('Outbound engine', () => {
 
     const email = uniqueTestEmail('outbound_hub');
     userEmail = email;
-    const { organization } = await signUp(db, {
+    const { organization, user } = await signUp(db, {
       name: 'Outbound Hub Admin',
       email,
       password: 'pass',
@@ -169,6 +172,7 @@ describe('Outbound engine', () => {
       orgSlug: uniqueTestSlug('outbound-hub'),
     });
     orgId = organization.id;
+    adminUserId = user.id;
     const workspace = await createWorkspace(db, { organizationId: orgId, name: 'Outbound WS' });
     const project = await createProject(db, {
       organizationId: orgId,
@@ -190,6 +194,7 @@ describe('Outbound engine', () => {
     clearOutboundAuthCache();
     server?.stop(true);
     await deleteTestOrg(db, orgId);
+    if (syncedPersonEmail) await deleteTestUser(db, syncedPersonEmail);
     await deleteTestUser(db, userEmail);
     await client.end();
   });
@@ -258,6 +263,38 @@ describe('Outbound engine', () => {
       .where(eq(outboundIntegrations.id, created.id));
     expect(updated?.lastStatus).toBe('success');
     expect(updated?.lastStatusCode).toBe(200);
+  });
+
+  it('maps a synced member to an external directory', async () => {
+    syncedPersonEmail = uniqueTestEmail('outbound_person');
+    const { user } = await publicUpsertUser(
+      db,
+      orgId,
+      { email: syncedPersonEmail, name: 'Directory Person', role: 'viewer' },
+      adminUserId
+    );
+
+    const created = await createOutboundIntegration(db, orgId, {
+      name: 'People sync',
+      sourceModule: 'users',
+      triggerEvents: ['user.created'],
+      dataConfig: { url: `${baseUrl}/data` },
+      fieldMappings: [
+        { targetPath: 'email', mode: 'crm_field', source: 'email' },
+        { targetPath: 'full_name', mode: 'crm_field', source: 'name' },
+        { targetPath: 'seat_role', mode: 'crm_field', source: 'role' },
+      ],
+    });
+
+    const result = await runOutboundIntegration(db, await loadRow(created.id), 'user.created', {
+      userId: user.id,
+    });
+    expect(result.status).toBe('success');
+    expect(lastBody).toEqual({
+      email: syncedPersonEmail,
+      full_name: 'Directory Person',
+      seat_role: 'viewer',
+    });
   });
 
   it('treats a failed success check as a failed run without retrying', async () => {

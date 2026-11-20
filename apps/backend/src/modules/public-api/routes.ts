@@ -6,6 +6,7 @@ import { publicCardRoutes } from './routes-cards';
 import { publicBoardRoutes } from './routes-boards';
 import { publicProjectRoutes } from './routes-projects';
 import { publicCommentRoutes } from './routes-comments';
+import { publicUserRoutes } from './routes-users';
 
 /**
  * /v1/public/* — fully enforced public REST API.
@@ -56,4 +57,5 @@ export const publicApiRoutes = new Elysia({ tags: ['Public API'] })
   .use(publicCardRoutes)
   .use(publicBoardRoutes)
   .use(publicProjectRoutes)
-  .use(publicCommentRoutes);
+  .use(publicCommentRoutes)
+  .use(publicUserRoutes);

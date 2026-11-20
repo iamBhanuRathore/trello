@@ -22,6 +22,7 @@ import {
 } from '../../lib/emailTemplates';
 import { revokeAllUserSessions } from '../auth/service';
 import { httpError, ALLOWED_ORG_ROLES } from './org-common';
+import { emitUserEvent } from '../../lib/user-events';
 
 export interface ListMembersOptions {
   search?: string;
@@ -166,6 +167,7 @@ export async function updateMemberRole(
   // bump the org permission epoch so stale allows die immediately (not in 60s).
   await bumpUserCache(member.userId);
   await bumpOrgPermVersion(orgId);
+  emitUserEvent('user.updated', orgId, member.userId, actorId ?? 'system');
 
   return member;
 }
@@ -266,6 +268,7 @@ export async function deactivateMember(
   // Flag project automation rules that pool this user (needs_attention).
   const { flagStaleRules } = await import('../automations/project-engine');
   await flagStaleRules(db, orgId, 'user', member.userId).catch(() => {});
+  emitUserEvent('user.deactivated', orgId, member.userId, actorId);
 
   await bumpUserCache(member.userId);
   await bumpOrgPermVersion(orgId);
@@ -361,6 +364,8 @@ export async function reactivateMember(
       logger.error({ err }, 'Reactivation email notification failed silently');
     }
   })();
+
+  emitUserEvent('user.updated', orgId, member.userId, actorId);
 
   return updated;
 }
@@ -525,6 +530,7 @@ export async function removeMember(
 
   await bumpUserCache(member.userId);
   await bumpOrgPermVersion(orgId);
+  emitUserEvent('user.removed', orgId, member.userId, actorId ?? 'system');
 
   return member;
 }

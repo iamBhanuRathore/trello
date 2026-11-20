@@ -7,6 +7,7 @@ import {
   comments,
   outboundIntegrationRuns,
   outboundIntegrations,
+  organizationMembers,
   projects,
   users,
 } from '../../db/schema/index';
@@ -156,6 +157,34 @@ async function loadEntity(
       .select()
       .from(projects)
       .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId)))
+      .limit(1);
+    return (row as Entity) ?? null;
+  }
+  if (module === 'users') {
+    const userId = payload.userId as string | undefined;
+    if (!userId) return null;
+    const [row] = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        role: organizationMembers.role,
+        status: organizationMembers.status,
+        avatarUrl: users.avatarUrl,
+        timezone: users.timezone,
+        lastLoginAt: users.lastLoginAt,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(users)
+      .innerJoin(
+        organizationMembers,
+        and(
+          eq(organizationMembers.userId, users.id),
+          eq(organizationMembers.organizationId, organizationId)
+        )
+      )
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)))
       .limit(1);
     return (row as Entity) ?? null;
   }
@@ -497,6 +526,22 @@ async function samplePayload(db: Database, organizationId: string, module: strin
       .orderBy(desc(projects.createdAt))
       .limit(1);
     return row ? { projectId: row.id } : null;
+  }
+  if (module === 'users') {
+    const [row] = await db
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(organizationMembers, eq(organizationMembers.userId, users.id))
+      .where(
+        and(
+          eq(organizationMembers.organizationId, organizationId),
+          isNull(organizationMembers.deletedAt),
+          isNull(users.deletedAt)
+        )
+      )
+      .orderBy(desc(users.createdAt))
+      .limit(1);
+    return row ? { userId: row.id } : null;
   }
   const [row] = await db
     .select({ id: comments.id })

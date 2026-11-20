@@ -76,6 +76,9 @@ export function InboundEntityPicker({ module, value, onChange }: Props) {
     enabled: !!listId,
   });
 
+  // People sync has no destination entity; hide the picker if a caller renders it.
+  if (module === 'users') return null;
+
   const selectWorkspace = (id: string) => {
     setWorkspaceId(id);
     setProjectId('');

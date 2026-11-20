@@ -27,7 +27,8 @@ row for audit; deleting removes it permanently.
 
 ### Scopes
 
-A key holds one row per module (`cards`, `boards`, `projects`, `comments`) with:
+A key holds one row per module (`cards`, `boards`, `projects`, `comments`,
+`users`) with:
 
 - `read` / `write` flags
 - an optional field allowlist (`null` = every field the module exposes)
@@ -55,24 +56,38 @@ Retry-After: 1234567
 
 ### Endpoints
 
-| Method | Path                                                          | Scope            |
-| ------ | ------------------------------------------------------------- | ---------------- |
-| GET    | `/public/whoami`                                              | any valid key    |
-| GET    | `/public/cards?boardId=&listId=&updatedSince=&limit=&offset=` | `cards:read`     |
-| GET    | `/public/cards/:id`                                           | `cards:read`     |
-| POST   | `/public/cards`                                               | `cards:write`    |
-| PATCH  | `/public/cards/:id`                                           | `cards:write`    |
-| GET    | `/public/boards?projectId=`                                   | `boards:read`    |
-| GET    | `/public/boards/:id`                                          | `boards:read`    |
-| GET    | `/public/boards/:id/lists`                                    | `boards:read`    |
-| POST   | `/public/boards`                                              | `boards:write`   |
-| PATCH  | `/public/boards/:id`                                          | `boards:write`   |
-| GET    | `/public/projects?workspaceId=`                               | `projects:read`  |
-| GET    | `/public/projects/:id`                                        | `projects:read`  |
-| POST   | `/public/projects`                                            | `projects:write` |
-| PATCH  | `/public/projects/:id`                                        | `projects:write` |
-| GET    | `/public/cards/:id/comments?limit=&offset=`                   | `comments:read`  |
-| POST   | `/public/cards/:id/comments`                                  | `comments:write` |
+| Method | Path                                                              | Scope            |
+| ------ | ----------------------------------------------------------------- | ---------------- |
+| GET    | `/public/whoami`                                                  | any valid key    |
+| GET    | `/public/cards?boardId=&listId=&updatedSince=&limit=&offset=`     | `cards:read`     |
+| GET    | `/public/cards/:id`                                               | `cards:read`     |
+| POST   | `/public/cards`                                                   | `cards:write`    |
+| PATCH  | `/public/cards/:id`                                               | `cards:write`    |
+| GET    | `/public/boards?projectId=`                                       | `boards:read`    |
+| GET    | `/public/boards/:id`                                              | `boards:read`    |
+| GET    | `/public/boards/:id/lists`                                        | `boards:read`    |
+| POST   | `/public/boards`                                                  | `boards:write`   |
+| PATCH  | `/public/boards/:id`                                              | `boards:write`   |
+| GET    | `/public/projects?workspaceId=`                                   | `projects:read`  |
+| GET    | `/public/projects/:id`                                            | `projects:read`  |
+| POST   | `/public/projects`                                                | `projects:write` |
+| PATCH  | `/public/projects/:id`                                            | `projects:write` |
+| GET    | `/public/cards/:id/comments?limit=&offset=`                       | `comments:read`  |
+| POST   | `/public/cards/:id/comments`                                      | `comments:write` |
+| GET    | `/public/users?email=&role=&status=&updatedSince=&limit=&offset=` | `users:read`     |
+| GET    | `/public/users/:id`                                               | `users:read`     |
+| POST   | `/public/users`                                                   | `users:write`    |
+| PATCH  | `/public/users/:id`                                               | `users:write`    |
+
+`POST /public/users` is an **upsert by email** (201 on create, 200 on update),
+so a roster job can post the same payload repeatedly. `PATCH` never changes the
+email — identity is the address matched on create. Only the `member` and
+`viewer` roles can be assigned through an integration; privileged roles
+(`org_owner`, `org_admin`, `billing_manager`, `workspace_admin`) return **422**.
+New members default to `status: "active"` (silent provisioning, suitable for
+SSO); send `"status": "invited"` to email a standard invitation, and
+`"status": "deactivated"` to offboard (sessions are revoked). See
+[People sync](#people-sync) for the full contract.
 
 Notes:
 
@@ -147,6 +162,7 @@ Targets and their defaults:
 | Boards   | `name`, `projectId`   | optional default project   |
 | Projects | `name`, `workspaceId` | optional default workspace |
 | Comments | `body`, `cardId`      | optional default card      |
+| People   | `email`, `name`       | none (matched by email)    |
 
 Example:
 
@@ -176,7 +192,8 @@ Each integration defines:
 
 1. **Source module + triggers** — `card.created`, `card.updated`, `card.moved`,
    `card.archived`, `card.commented`, `card.assigned`, `card.labeled`,
-   `board.created`, `board.updated`, `project.created`, `project.updated`.
+   `board.created`, `board.updated`, `project.created`, `project.updated`,
+   `user.created`, `user.updated`, `user.deactivated`, `user.removed`.
    `card.moved` supports an optional list/stage filter.
 2. **Data call** — URL, method (`POST`/`PUT`/`PATCH`), headers, and an optional
    body template. Without a body template the mapped JSON payload is sent.
@@ -211,6 +228,54 @@ Each integration defines:
 Auth and data configs are sealed with AES-256-GCM (`enc:v1:`); the dashboard
 decrypts them only for admins with `integration.manage`.
 
+### People sync
+
+The `users` module syncs members in **both directions**, using email as the
+stable identity.
+
+**Into Boardly** — either of:
+
+- `POST /v1/public/users` with a `users:write` key (upsert by email).
+- An inbound URL whose target is **People** (no default reference; the body is
+  the member).
+
+```bash
+# Provision or update one member
+curl -X POST "$API_URL/v1/public/users" \
+  -H "Authorization: Bearer bk_live_…" \
+  -H 'content-type: application/json' \
+  -d '{"email":"sam@acme.corp","name":"Sam Rivera","role":"member"}'
+
+# Offboard (revokes sessions immediately)
+curl -X PATCH "$API_URL/v1/public/users/$USER_ID" \
+  -H "Authorization: Bearer bk_live_…" \
+  -H 'content-type: application/json' \
+  -d '{"status":"deactivated"}'
+```
+
+- `role` is limited to `member` or `viewer`; anything more privileged is
+  rejected with 422 so a leaked integration key cannot mint admins.
+- Adding a person consumes a paid seat. If the organization is already at its
+  plan limit the create returns **402** with the seat message; updates to an
+  existing member still succeed.
+- `status` on create is `invited` or `active` (default `active`). On update it
+  is `active` or `deactivated`. `invited` emails the standard invitation;
+  `active` provisions silently for SSO or password-reset sign-in.
+- Profile fields (`name`, `avatarUrl`, `timezone`) are account-global; role and
+  status are organization-scoped. Email is immutable after creation.
+- A repeat `POST` for an existing member updates rather than duplicating, and a
+  repeat inbound post returns **200** instead of 201.
+
+**Out of Boardly** — an outbound integration whose source is **People** can
+listen to `user.created`, `user.updated`, `user.deactivated` and `user.removed`
+and map `email`, `name`, `role`, `status`, `avatarUrl`, `timezone`,
+`lastLoginAt`, `createdAt`, `updatedAt` into any destination schema.
+
+Every UI action emits the same events: inviting a member, changing a role,
+editing a profile, deactivating/reactivating and removing a member all flow to
+outbound integrations. A profile edit emits once per organization the person
+belongs to.
+
 ---
 
 ## 4. Event webhooks (unchanged contract)
@@ -227,13 +292,13 @@ integrations when you need auth, field mapping, or success checks.
 `bun run db:seed` seeds one connected example per hub tab into the Acme demo
 organization, so `/admin/integrations` is never an empty shell:
 
-| Tab            | Seeded example                                                            | Notes                                                                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apps           | Slack connected                                                           | Mock provider connector, same as the Connect button.                                                                                                                                              |
-| API Keys       | `Demo · Website & docs sync`                                              | Cards/comments read+write, boards/projects read; global and per-module monthly quotas. The raw `bk_live_…` secret is **printed once by the seed** and never stored; copy it from the seed output. |
-| Inbound        | `Demo · Website form → new card`, `Demo · Client feedback → card comment` | Live `binw_…` URLs shown in the tab, pre-bound to a seeded list/card.                                                                                                                             |
-| Outbound       | `Demo · New cards to your CRM (inactive)`                                 | Complete auth call, CRM/static/auth-token mapping, date format and success check. Replace the `example.com` URLs, then enable it.                                                                 |
-| Event webhooks | `https://example.com/webhooks/boardly-demo` (disabled)                    | Subscribed to `card.created` + `card.moved`. Replace the URL, then enable it.                                                                                                                     |
+| Tab            | Seeded example                                                                                          | Notes                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apps           | Slack connected                                                                                         | Mock provider connector, same as the Connect button.                                                                                                                                                     |
+| API Keys       | `Demo · Website & docs sync`                                                                            | Cards/comments/people read+write, boards/projects read; global and per-module monthly quotas. The raw `bk_live_…` secret is **printed once by the seed** and never stored; copy it from the seed output. |
+| Inbound        | `Demo · Website form → new card`, `Demo · Client feedback → card comment`, `Demo · HRIS → team members` | Live `binw_…` URLs shown in the tab, pre-bound to a seeded list/card; the people URL upserts members by email.                                                                                           |
+| Outbound       | `Demo · New cards to your CRM (inactive)`, `Demo · New members to your HRIS (inactive)`                 | Complete mappings, date format and success checks (the second listens to `user.created/updated/deactivated`). Replace the `example.com` URLs, then enable them.                                          |
+| Event webhooks | `https://example.com/webhooks/boardly-demo` (disabled)                                                  | Subscribed to `card.created` + `card.moved`. Replace the URL, then enable it.                                                                                                                            |
 
 Outbound and event-webhook examples are saved **inactive** on purpose: they
 point at `example.com`, which cannot accept deliveries, so enabling them would

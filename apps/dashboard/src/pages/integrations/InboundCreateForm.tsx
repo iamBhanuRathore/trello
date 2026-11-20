@@ -95,7 +95,16 @@ export function InboundCreateForm({ pending, onCancel, onSubmit }: Props) {
           </div>
         </div>
 
-        <InboundEntityPicker module={module} value={defaultRefId} onChange={setDefaultRefId} />
+        {module !== 'users' && (
+          <InboundEntityPicker module={module} value={defaultRefId} onChange={setDefaultRefId} />
+        )}
+        {module === 'users' && (
+          <p className="rounded-lg border bg-muted/20 p-3 text-[11px] text-muted-foreground">
+            People are matched by <code>email</code>. The default status is <code>active</code>;
+            send <code>"status": "invited"</code> to email an invite, or <code>"deactivated"</code>{' '}
+            to offboard. Only the <code>member</code> and <code>viewer</code> roles can be assigned.
+          </p>
+        )}
 
         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[11px] text-muted-foreground">

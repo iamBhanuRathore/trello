@@ -7,9 +7,9 @@
  * into the Acme demo organization:
  *
  *   Apps       connected Slack app (the existing provider grid is a mock)
- *   API Keys   cards/comments read+write, boards/projects read, per-module quotas
- *   Inbound    card-intake and comment-intake URLs with real working tokens
- *   Outbound   a complete CRM mapping (inactive: example.com cannot accept posts)
+ *   API Keys   cards/comments/people read+write, boards/projects read, per-module quotas
+ *   Inbound    card-intake, comment-intake and people-sync URLs with real working tokens
+ *   Outbound   a CRM mapping and a people-sync mapping (inactive: example.com cannot accept posts)
  *   Webhooks   a complete signed subscription (disabled for the same reason)
  *
  * Idempotent by name/label/URL. Dev-only: production requires the same explicit
@@ -30,7 +30,9 @@ const DEMO_OWNER_EMAIL = 'alex.vance@acme.corp';
 const API_KEY_NAME = 'Demo · Website & docs sync';
 const INBOUND_CARD_LABEL = 'Demo · Website form → new card';
 const INBOUND_COMMENT_LABEL = 'Demo · Client feedback → card comment';
+const INBOUND_USER_LABEL = 'Demo · HRIS → team members';
 const OUTBOUND_NAME = 'Demo · New cards to your CRM (inactive)';
+const OUTBOUND_USER_NAME = 'Demo · New members to your HRIS (inactive)';
 const WEBHOOK_URL = 'https://example.com/webhooks/boardly-demo';
 
 const sha256Hex = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -146,9 +148,11 @@ async function run(db: PostgresJsDatabase<typeof schema>) {
     .where(and(eq(schema.apiKeys.organizationId, org.id), eq(schema.apiKeys.name, API_KEY_NAME)))
     .limit(1);
 
+  let demoKeyId = existingKey?.id ?? null;
+
   if (!existingKey) {
     const rawKey = `bk_live_${randomBytes(24).toString('hex')}`;
-    await db.transaction(async (tx) => {
+    demoKeyId = await db.transaction(async (tx) => {
       const [key] = await tx
         .insert(schema.apiKeys)
         .values({
@@ -163,6 +167,8 @@ async function run(db: PostgresJsDatabase<typeof schema>) {
             'projects:read',
             'comments:read',
             'comments:write',
+            'users:read',
+            'users:write',
           ],
           hitLimit: 5000,
         })
@@ -201,12 +207,37 @@ async function run(db: PostgresJsDatabase<typeof schema>) {
           fields: null,
           hitLimit: null,
         },
+        {
+          apiKeyId: key!.id,
+          module: 'users',
+          canRead: true,
+          canWrite: true,
+          fields: null,
+          hitLimit: 1000,
+        },
       ]);
+      return key!.id;
     });
     console.log(`   • API key "${API_KEY_NAME}" — secret shown once: ${rawKey}`);
     console.log('     Try: curl -H "Authorization: Bearer <key>" $API_URL/v1/public/whoami');
   } else {
     console.log(`   • API key "${API_KEY_NAME}" already exists (secret was shown at creation).`);
+  }
+
+  // Keep older demo keys in step with the catalogue: people sync was added after
+  // the first seeded key, and re-seeding must grant it without rotating the key.
+  if (demoKeyId) {
+    await db
+      .insert(schema.apiKeyModules)
+      .values({
+        apiKeyId: demoKeyId,
+        module: 'users',
+        canRead: true,
+        canWrite: true,
+        fields: null,
+        hitLimit: 1000,
+      })
+      .onConflictDoNothing();
   }
 
   // ── Inbound: two live token URLs ──────────────────────────────────────────
@@ -273,6 +304,39 @@ async function run(db: PostgresJsDatabase<typeof schema>) {
     }
   }
 
+  // ── Inbound: people sync (HRIS / form / no-code) ──────────────────────────
+  if (secrets) {
+    const [existingUserInbound] = await db
+      .select({ id: schema.inboundWebhookEndpoints.id })
+      .from(schema.inboundWebhookEndpoints)
+      .where(
+        and(
+          eq(schema.inboundWebhookEndpoints.organizationId, org.id),
+          eq(schema.inboundWebhookEndpoints.label, INBOUND_USER_LABEL)
+        )
+      )
+      .limit(1);
+
+    if (!existingUserInbound) {
+      const token = secrets.randomToken('binw_');
+      await db.insert(schema.inboundWebhookEndpoints).values({
+        organizationId: org.id,
+        label: INBOUND_USER_LABEL,
+        targetModule: 'users',
+        tokenHash: sha256Hex(token),
+        tokenCiphertext: secrets.encryptSecret(token),
+        tokenPrefix: secrets.tokenPrefix(token),
+        createdBy,
+      });
+      console.log(`   • Inbound people URL: ${publicUrl(token)}`);
+      console.log(
+        '     Try: curl -X POST <url> -H "Content-Type: application/json" -d \'{"email":"new.hire@acme.corp","name":"New Hire","role":"member"}\''
+      );
+    } else {
+      console.log(`   • Inbound "${INBOUND_USER_LABEL}" already exists.`);
+    }
+  }
+
   // ── Outbound: full mapping example, inactive (example.com cannot deliver) ──
   const [existingOutbound] = await db
     .select({ id: schema.outboundIntegrations.id })
@@ -327,6 +391,59 @@ async function run(db: PostgresJsDatabase<typeof schema>) {
       isActive: false,
     });
     console.log(`   • Outbound "${OUTBOUND_NAME}" — edit the URL, then enable it.`);
+  }
+
+  // ── Outbound: member sync to an HRIS/identity provider (inactive) ─────────
+  const [existingUserOutbound] = await db
+    .select({ id: schema.outboundIntegrations.id })
+    .from(schema.outboundIntegrations)
+    .where(
+      and(
+        eq(schema.outboundIntegrations.organizationId, org.id),
+        eq(schema.outboundIntegrations.name, OUTBOUND_USER_NAME)
+      )
+    )
+    .limit(1);
+
+  if (!existingUserOutbound && secrets) {
+    const dataConfig = {
+      url: 'https://api.example.com/v1/people',
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Bearer {{auth_token}}',
+      },
+    };
+    await db.insert(schema.outboundIntegrations).values({
+      organizationId: org.id,
+      name: OUTBOUND_USER_NAME,
+      sourceModule: 'users',
+      triggerEvents: ['user.created', 'user.updated', 'user.deactivated'],
+      authEnabled: true,
+      authConfig: {
+        enc: secrets.encryptSecret(
+          JSON.stringify({
+            url: 'https://api.example.com/oauth/token',
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: '{"client_id":"demo","client_secret":"demo"}',
+            tokenPath: 'access_token',
+            ttlSeconds: 3600,
+          })
+        ),
+      },
+      dataConfig: { enc: secrets.encryptSecret(JSON.stringify(dataConfig)) },
+      fieldMappings: [
+        { targetPath: 'email', mode: 'crm_field', source: 'email' },
+        { targetPath: 'full_name', mode: 'crm_field', source: 'name' },
+        { targetPath: 'seat_role', mode: 'crm_field', source: 'role' },
+        { targetPath: 'directory_status', mode: 'crm_field', source: 'status' },
+        { targetPath: 'source', mode: 'static', value: 'boardly' },
+      ],
+      successCheck: { path: 'ok', equals: 'true' },
+      isActive: false,
+    });
+    console.log(`   • Outbound "${OUTBOUND_USER_NAME}" — edit the URL, then enable it.`);
   }
 
   // ── Event webhooks: complete subscription, disabled ────────────────────────

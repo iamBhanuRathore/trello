@@ -17,12 +17,14 @@ import { createBoard } from '../boards/service';
 import { createProject } from '../projects/service';
 import { createComment } from '../cards/card-activity';
 import { resolveApiActor } from '../public-api/service';
+import { publicUpsertUser } from '../public-api/users-service';
 
 const MODULE_FALLBACK_LABEL: Record<string, string> = {
   cards: 'Card intake',
   boards: 'Board intake',
   projects: 'Project intake',
   comments: 'Comment intake',
+  users: 'People sync',
 };
 
 function assertTargetModule(module: string): ApiModuleId {
@@ -286,6 +288,12 @@ export async function receiveInbound(
         description: input.description as string | undefined,
       });
       entityId = project!.id;
+    } else if (module === 'users') {
+      const input = mapPayload('users', raw);
+      const result = await publicUpsertUser(db, endpoint.organizationId, input);
+      entityId = result.user.id;
+      entityType = 'user';
+      statusCode = result.created ? 201 : 200;
     } else {
       if (!raw.cardId && defaultRef) raw.cardId = defaultRef;
       if (!raw.cardId) throw httpError(422, 'cardId is required (or set a default card)');
@@ -338,7 +346,7 @@ export async function receiveInbound(
     }
   }
 
-  return { statusCode: 201, body: { id: entityId, type: entityType } };
+  return { statusCode, body: { id: entityId, type: entityType } };
 }
 
 export async function listInboundDeliveries(
