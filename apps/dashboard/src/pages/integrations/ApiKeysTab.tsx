@@ -45,10 +45,6 @@ export function ApiKeysTab() {
     queryFn: listApiKeys,
   });
 
-  const { handleOpenChange: createClose } = useDialogClose({
-    isOpen: creating,
-    onClose: () => setCreating(false),
-  });
   const { handleOpenChange: revealClose } = useDialogClose({
     isOpen: !!revealed,
     onClose: () => {
@@ -125,11 +121,25 @@ export function ApiKeysTab() {
               {baseApiUrl()}/public
             </p>
           </div>
-          <Button size="sm" className="shrink-0 gap-1.5 text-xs" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" /> Generate key
-          </Button>
+          {!creating && (
+            <Button
+              size="sm"
+              className="shrink-0 gap-1.5 text-xs"
+              onClick={() => setCreating(true)}
+            >
+              <Plus className="h-3.5 w-3.5" /> Generate key
+            </Button>
+          )}
         </div>
       </section>
+
+      {creating && (
+        <ApiKeyCreateForm
+          pending={createMutation.isPending}
+          onCreate={(body) => createMutation.mutate(body)}
+          onCancel={() => setCreating(false)}
+        />
+      )}
 
       {isLoading ? (
         <div className="space-y-3" aria-busy="true">
@@ -142,7 +152,7 @@ export function ApiKeysTab() {
           message="Couldn't load API keys. Check your connection and try again."
           onRetry={() => refetch()}
         />
-      ) : (
+      ) : keys.length === 0 && creating ? null : (
         <ApiKeyList
           keys={keys}
           pendingId={
@@ -156,22 +166,6 @@ export function ApiKeysTab() {
           onDelete={(key) => setConfirmDelete(key)}
         />
       )}
-
-      <Dialog open={creating} onOpenChange={createClose}>
-        <DialogContent className="w-full max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Generate API key</DialogTitle>
-            <DialogDescription>
-              The secret is shown once. Store it in your secret manager before closing.
-            </DialogDescription>
-          </DialogHeader>
-          <ApiKeyCreateForm
-            pending={createMutation.isPending}
-            onCreate={(body) => createMutation.mutate(body)}
-            onCancel={() => setCreating(false)}
-          />
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!revealed} onOpenChange={revealClose}>
         <DialogContent className="w-full max-w-lg">

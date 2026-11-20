@@ -1,20 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@boardly/ui/dialog';
 import { Button } from '@boardly/ui/button';
-import { Input } from '@boardly/ui/input';
-import { Label } from '@boardly/ui/label';
 import { Switch } from '@boardly/ui/switch';
 import { ConfirmDialog } from '@boardly/ui/confirm-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@boardly/ui/select';
 import { QueryError } from '../../components/common/QueryError';
-import { useDialogClose } from '../../hooks/useDialogClose';
 import { API_MODULES, type ApiModuleId } from '@boardly/shared-types';
 import { Check, Copy, Inbox, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,7 +14,7 @@ import {
   updateInboundEndpoint,
   type InboundEndpoint,
 } from './lib/integrationsApi';
-import { InboundEntityPicker } from './InboundEntityPicker';
+import { InboundCreateForm } from './InboundCreateForm';
 import { formatNumber } from './lib/format';
 
 const QUERY_KEY = ['integration-inbound'];
@@ -33,9 +22,6 @@ const QUERY_KEY = ['integration-inbound'];
 export function InboundTab() {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const [label, setLabel] = useState('');
-  const [module, setModule] = useState<ApiModuleId>('cards');
-  const [defaultRefId, setDefaultRefId] = useState<string | null>(null);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<InboundEndpoint | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -50,28 +36,15 @@ export function InboundTab() {
     queryFn: listInboundEndpoints,
   });
 
-  const { handleOpenChange } = useDialogClose({
-    isOpen: creating,
-    onClose: () => setCreating(false),
-  });
-
-  const resetForm = () => {
-    setLabel('');
-    setModule('cards');
-    setDefaultRefId(null);
-  };
-
   const createMutation = useMutation({
-    mutationFn: () =>
-      createInboundEndpoint({
-        label: label.trim() || undefined,
-        targetModule: module,
-        defaultRefId,
-      }),
+    mutationFn: (input: {
+      label?: string;
+      targetModule: ApiModuleId;
+      defaultRefId: string | null;
+    }) => createInboundEndpoint(input),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setCreating(false);
-      resetForm();
       setRevealedId(created.id);
     },
     onError: (err: Error) => toast.error(err.message || 'Failed to create inbound URL'),
@@ -137,21 +110,25 @@ export function InboundTab() {
               fields are ignored; invalid fields return 422.
             </p>
           </div>
-          <Button
-            size="sm"
-            className="shrink-0 gap-1.5 text-xs"
-            onClick={() => {
-              // The picker's drill-down state lives inside the dialog and resets
-              // on close; reset the stored default too or a reopened dialog would
-              // submit an invisible stale reference.
-              resetForm();
-              setCreating(true);
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" /> New inbound URL
-          </Button>
+          {!creating && (
+            <Button
+              size="sm"
+              className="shrink-0 gap-1.5 text-xs"
+              onClick={() => setCreating(true)}
+            >
+              <Plus className="h-3.5 w-3.5" /> New inbound URL
+            </Button>
+          )}
         </div>
       </section>
+
+      {creating && (
+        <InboundCreateForm
+          pending={createMutation.isPending}
+          onCancel={() => setCreating(false)}
+          onSubmit={(input) => createMutation.mutate(input)}
+        />
+      )}
 
       {isLoading ? (
         <div className="space-y-3" aria-busy="true">
@@ -161,7 +138,7 @@ export function InboundTab() {
         </div>
       ) : isError ? (
         <QueryError message="Couldn't load inbound URLs." onRetry={() => refetch()} />
-      ) : endpoints.length === 0 ? (
+      ) : endpoints.length === 0 && !creating ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border bg-muted/10 p-10 text-center">
           <Inbox className="h-7 w-7 text-muted-foreground/40" />
           <p className="text-sm font-medium">No inbound URLs yet</p>
@@ -254,77 +231,6 @@ export function InboundTab() {
           })}
         </div>
       )}
-
-      <Dialog open={creating} onOpenChange={handleOpenChange}>
-        <DialogContent className="w-full max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New inbound URL</DialogTitle>
-            <DialogDescription>
-              The token is embedded in the URL and can be copied again later.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="inbound-label" className="text-xs font-medium">
-                Label
-              </Label>
-              <Input
-                id="inbound-label"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="e.g. Website contact form"
-                className="h-9 text-sm"
-                autoFocus
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Creates</Label>
-              <Select
-                value={module}
-                onValueChange={(v) => {
-                  setModule(v as ApiModuleId);
-                  setDefaultRefId(null);
-                }}
-              >
-                <SelectTrigger className="h-9 w-full text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {API_MODULES.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <InboundEntityPicker module={module} value={defaultRefId} onChange={setDefaultRefId} />
-            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-xs"
-                onClick={() => {
-                  resetForm();
-                  setCreating(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="text-xs"
-                disabled={createMutation.isPending}
-                onClick={() => createMutation.mutate()}
-              >
-                {createMutation.isPending ? 'Creating…' : 'Create URL'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <ConfirmDialog
         open={!!confirmDelete}
