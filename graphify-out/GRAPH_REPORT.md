@@ -2,27 +2,27 @@
 
 ## Corpus Check
 
-- 762 files · ~764,683 words
+- 762 files · ~766,025 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
 
-- 5330 nodes · 14358 edges · 308 communities (211 shown, 90 thin omitted)
+- 5331 nodes · 14387 edges · 304 communities (207 shown, 90 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 36 edges (avg confidence: 0.78)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
 
-- Built from commit: `e2c46516`
+- Built from commit: `141aedb3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 
-- cn
+- AppSidebar.tsx
 - schemas/index.ts
-- scopeState.ts
-- button.tsx
+- shared-types/src/index.ts
+- select.tsx
 - mobile/src/lib/api.ts
 - Calendar.tsx
 - storage.ts
@@ -30,13 +30,13 @@
 - ui/src/hooks/useDialogClose.ts
 - scripts
 - cards/routes.ts
-- useAuthStore
+- ListColumn.tsx
 - billing/service.ts
 - TaskDetailView.tsx
 - compilerOptions
 - inbound/service.ts
 - schema/index.ts
-- api
+- gc.ts
 - seed.ts
 - reports/service.ts
 - paths
@@ -48,7 +48,7 @@
 - compilerOptions
 - compilerOptions
 - enums/index.ts
-- developer/service.ts
+- httpError
 - Log
 - dependencies
 - exports
@@ -64,22 +64,22 @@
 - Enterprise Trello-Like App — Full Architecture
 - outbound-engine.ts
 - stages/service.ts
-- useChatStore
+- status-enums.type-test.ts
 - shared-types/package.json
-- docs/service.ts
+- projects
 - Database
 - exports
 - Database and Dev Scripts
-- db
+- public-api/service.ts
 - org-members.ts
 - backend/tsconfig.json
 - dashboard/src/App.tsx
 - factories/index.ts
 - Project Tech Stack — Boardly
 - DESIGN_TOKENS.md — Boardly Design System
-- orgService.ts
+- cn
 - chat/routes.ts
-- organizations/service.ts
+- card-labels.ts
 - useNotifications.ts
 - devDependencies
 - Progress.md — Boardly Project State
@@ -104,12 +104,12 @@
 - compilerOptions
 - v1.ts
 - DATABASE_SCHEMA.md — Boardly Drizzle ORM Schema Reference
-- ChatThreadPane.tsx
-- getInitials
+- org.routes.test.ts
+- warnSwallowed
 - RedisService
 - inbox/service.ts
 - project-engine.ts
-- users
+- auth/routes.ts
 - RuleEditor.tsx
 - lucide-react
 - isRedisAvailable
@@ -122,13 +122,13 @@
 - scan.ts
 - @boardly/ui/confirm-dialog
 - paths
-- useEscapeKey
+- reset.ts
 - calendar/service.ts
 - GLOSSARY.md — Boardly Domain Terms
 - 7. List & Card Layer
 - card-crud.ts
 - dev.sh.test.sh
-- env.ts
+- db/index.ts
 - compilerOptions
 - 1. Platform / Auth Layer
 - email.ts
@@ -157,7 +157,7 @@
 - 16. Docs & Wiki
 - 17. Intake Forms & SLAs
 - Core Application Branding
-- inbound/routes.ts
+- PermissionKey
 - rateLimiter.ts
 - 4. Workspace Layer
 - 5. Project Layer
@@ -166,10 +166,10 @@
 - 2026-10-02 — Inbound Email: `postal-mime`, Capability Tokens, and Terminal Receive States
 - @boardly/ui/label
 - CLAUDE.md
-- chatService.ts
+- useAuthStore
 - super-admin/tsconfig.app.json
 - lib
-- httpError
+- components/service.ts
 - @boardly/ui
 - SettingsShell.tsx
 - compilerOptions
@@ -187,21 +187,21 @@
 - tailwindcss
 - @tailwindcss/vite
 - @tanstack/react-query
-- shared-types/src/index.ts
-- pages/Integrations.tsx
+- permissions-resolver.ts
+- api
 - React + TypeScript + Vite
 - rate-limiter-token-bucket-test.js
 - lint-raw-db.ts
 - @boardly/backend
 - vercel.json
 - tenant-quota-fleet-test.js
-- ChatMessageItem.tsx
+- TaskChatPane.tsx
 - @elysiajs/bearer
 - @elysiajs/cors
 - @elysiajs/swagger
 - ioredis
 - nodemailer
-- dashboard/src/lib/sentry.ts
+- themeStore.ts
 - uuid
 - zod
 - SectionHeading.tsx
@@ -212,15 +212,15 @@
 - tw-animate-css
 - @boardly/ui/button
 - @boardly/ui/date-picker
-- auth-status.test.ts
-- pubsub.ts
+- check-permissions.ts
+- security-headers.ts
 - remote-mode.sh.test.sh
 - @boardly/ui/avatar
 - @boardly/ui/button
-- outboundState.ts
-- ChatMessageCard.tsx
+- OutboundTab.tsx
+- MediaStatus
 - Hero.tsx
-- integration-hub.ts
+- OutboundMappingEditor.tsx
 - phases/service.ts
 - @boardly/ui/switch
 - @boardly/ui/utils
@@ -247,7 +247,6 @@
 - parse.ts
 - queryErrorState.contract.test.ts
 - 25. Team Chat
-- threading.ts
 - Boardly Documentation Index
 - Public API, Inbound URLs & Outbound Integrations
 - turbo.json
@@ -315,16 +314,13 @@
 - 30. Integration Hub (Public API, Inbound & Outbound)
 - 2. Billing
 - 9. Custom Stages
-- DatePicker
 - authStore.login.test.ts
-- MentionAutocomplete.tsx
-- TimezoneComposerBanner.tsx
 - test-drizzle.ts
 
 ## God Nodes (most connected - your core abstractions)
 
 1. `httpError` - 303 edges
-2. `2026-08-30 — Enterprise Per-Head (Per-Seat) Payment & Billing System (v2)` - 156 edges
+2. `2026-08-30 — Enterprise Per-Head (Per-Seat) Payment & Billing System (v2)` - 157 edges
 3. `useDialogClose()` - 132 edges
 4. `Database` - 122 edges
 5. `Button()` - 101 edges
@@ -336,42 +332,42 @@
 
 ## Surprising Connections (you probably didn't know these)
 
+- `assertKnownModule()` --calls--> `isApiModuleId()` [EXTRACTED]
+  apps/backend/src/modules/public-api/api-key-auth.ts → packages/shared-types/src/integration-hub.ts
 - `Priorities()` --calls--> `useDialogClose()` [EXTRACTED]
   apps/dashboard/src/pages/admin/Priorities.tsx → packages/ui/src/hooks/useDialogClose.ts
-- `Tenants()` --calls--> `useDialogClose()` [EXTRACTED]
-  apps/super-admin/src/pages/Tenants.tsx → packages/ui/src/hooks/useDialogClose.ts
+- `FieldMapping` --references--> `FieldMappingMode` [EXTRACTED]
+  apps/dashboard/src/pages/integrations/lib/integrationsApi.ts → packages/shared-types/src/integration-hub.ts
 - `RateLimiterContext` --references--> `PlanTier` [EXTRACTED]
   apps/backend/src/middleware/rateLimiter.ts → packages/shared-types/src/enums/index.ts
 - `TenantQuotaContext` --references--> `PlanTier` [EXTRACTED]
   apps/backend/src/middleware/tenantQuota.ts → packages/shared-types/src/enums/index.ts
-- `DryRunPreview` --references--> `AutomationRunReason` [EXTRACTED]
-  apps/backend/src/modules/automations/project-service.ts → packages/shared-types/src/enums/index.ts
 
 ## Import Cycles
 
 - 4-file cycle: `apps/dashboard/src/lib/api.ts -> apps/dashboard/src/store/authStore.ts -> apps/dashboard/src/store/chatStore.ts -> apps/dashboard/src/lib/chatService.ts -> apps/dashboard/src/lib/api.ts`
 
-## Communities (308 total, 90 thin omitted)
+## Communities (304 total, 90 thin omitted)
 
-### Community 0 - "cn"
+### Community 0 - "AppSidebar.tsx"
 
 Cohesion: 0.05
-Nodes (63): App(), AppearanceModal(), AppearanceModalProps, AppSidebar(), AppSidebarProps, RouteFallback(), SearchPalette(), AppearanceModal (+55 more)
+Nodes (63): AdminLayout, DashboardLayout, MyTasks, AppSidebar(), AppSidebarProps, PriorityBadge(), PriorityBadgeProps, TaskDescriptionCard() (+55 more)
 
 ### Community 1 - "schemas/index.ts"
 
 Cohesion: 0.02
 Nodes (102): AddChannelMemberInput, AddChannelMemberSchema, AddLabelActionSchema, AddParticipantActionSchema, AssignUserActionSchema, AttachLabelInput, AttachLabelSchema, AutomationActionBase (+94 more)
 
-### Community 2 - "scopeState.ts"
+### Community 2 - "shared-types/src/index.ts"
 
-Cohesion: 0.23
-Nodes (12): ApiKeyCreateForm(), Props, Props, ApiKeyModuleScope, configuredModuleCount(), emptyScopeDrafts(), isScopeValid(), ScopeDraft (+4 more)
+Cohesion: 0.19
+Nodes (18): ApiKeyCreateForm(), Props, ApiKeyFieldsDialog(), Props, ApiKeyScopeMatrix(), Props, ApiKeyModuleScope, CreateApiKeyBody (+10 more)
 
-### Community 3 - "button.tsx"
+### Community 3 - "select.tsx"
 
-Cohesion: 0.10
-Nodes (49): FormBuilderModalProps, TaskSubtasksCardProps, TaskTimeTrackingCardProps, QueryError(), orgService, AVAILABLE_SCOPES, CATEGORIES, PRESET_COLORS (+41 more)
+Cohesion: 0.11
+Nodes (32): ProjectReports, getNotificationPreferences(), getProjectCFD(), getProjectCycleTime(), getProjectSummaryReport(), getProjectVelocity(), getPublicForm(), getSprintBurndown() (+24 more)
 
 ### Community 4 - "mobile/src/lib/api.ts"
 
@@ -386,12 +382,12 @@ Nodes (55): Calendar, BlockChip(), BlockChipProps, atTime(), blockStyle(), colum
 ### Community 6 - "storage.ts"
 
 Cohesion: 0.13
-Nodes (29): generatePresignedUploadUrl(), isLocalUploadKeyAllowed(), LOCAL_UPLOAD_EXTENSIONS, LOCAL_UPLOADS_DIR, assertLocalUploadsAllowed(), capStream(), headObject(), ingestBytes() (+21 more)
+Nodes (29): generatePresignedUploadUrl(), isLocalUploadKeyAllowed(), LOCAL_UPLOAD_EXTENSIONS, LOCAL_UPLOADS_DIR, assertLocalUploadsAllowed(), capStream(), getObjectBytes(), headObject() (+21 more)
 
 ### Community 7 - "dashboard/src/lib/api.ts"
 
 Cohesion: 0.05
-Nodes (67): CustomRoles, Marketplace, ProjectDocs, ProjectReports, FormBuilderModal(), ImportModal(), confirmMediaUpload(), createApiKey() (+59 more)
+Nodes (59): SSOSettings, FormBuilderModal(), ImportModal(), TaskAttachmentsCard(), TaskAttachmentsCardProps, MediaStatusChip(), confirmMediaUpload(), createApiKey() (+51 more)
 
 ### Community 8 - "ui/src/hooks/useDialogClose.ts"
 
@@ -405,13 +401,13 @@ Nodes (47): husky, lint-staged, devDependencies, husky, lint-staged, oxlint, pre
 
 ### Community 10 - "cards/routes.ts"
 
-Cohesion: 0.12
-Nodes (65): cardViews, bumpCardAndBoard(), bumpCardCache(), warnSwallowed(), clampLimit(), setupAutomationEngine(), createAttachmentRecord(), createComment() (+57 more)
+Cohesion: 0.18
+Nodes (40): cardViews, clampLimit(), setupAutomationEngine(), createAttachmentRecord(), createComment(), deleteAttachment(), deleteComment(), listAttachments() (+32 more)
 
-### Community 11 - "useAuthStore"
+### Community 11 - "ListColumn.tsx"
 
-Cohesion: 0.05
-Nodes (60): BoardView, NotFound, ProtectedRoute(), ACTION_OPTIONS, AutomationsModal(), AutomationsModalProps, BoardRulesPanel(), ProjectDefaultsPanel() (+52 more)
+Cohesion: 0.10
+Nodes (29): BoardView, AddListForm(), AddListFormProps, BoardHeader(), BoardHeaderProps, CardHoverPreviewPortal(), CardHoverPreviewPortalProps, KanbanCardView (+21 more)
 
 ### Community 12 - "billing/service.ts"
 
@@ -421,7 +417,7 @@ Nodes (43): billingEvents, seatChangeRequests, renderPaymentFailedEmail(), rende
 ### Community 13 - "TaskDetailView.tsx"
 
 Cohesion: 0.06
-Nodes (41): Inbox, CardModal(), BoardLabel, LabelPicker(), LabelPickerProps, ShareTaskModal(), ShareTaskModalProps, TaskChecklistsCard() (+33 more)
+Nodes (41): Inbox, CardModal(), GitDevSection(), retryServerFaults(), STATE_STYLES, BoardLabel, LabelPicker(), LabelPickerProps (+33 more)
 
 ### Community 14 - "compilerOptions"
 
@@ -430,28 +426,28 @@ Nodes (19): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib
 
 ### Community 15 - "inbound/service.ts"
 
-Cohesion: 0.15
-Nodes (21): inboundEmails, stripQuotedReply(), extractThreadCardId(), fingerprint(), InboundAttachment, InboundEnvelope, InboundResult, matchMentionedUsers() (+13 more)
+Cohesion: 0.12
+Nodes (28): inboundEmails, renderCommentEmail(), renderMentionEmail(), stripQuotedReply(), boardReplyTo(), cardMessageId(), extractThreadCardId(), fingerprint() (+20 more)
 
 ### Community 16 - "schema/index.ts"
 
-Cohesion: 0.06
-Nodes (50): rawReadDb, rawWriteDb, readClient, writeClient, apiKeyModules, apiKeys, boardMembers, chatChannelTypeEnum (+42 more)
+Cohesion: 0.05
+Nodes (51): activityLog, apiKeyModules, apiKeys, auditLog, automations, boardMembers, calendarEventLinks, cardEvents (+43 more)
 
-### Community 17 - "api"
+### Community 17 - "gc.ts"
 
-Cohesion: 0.08
-Nodes (27): MyTasks, Priorities, MentionCommentBox(), MentionCommentBoxProps, PriorityBadge(), PriorityBadgeProps, TaskDescriptionCard(), TaskDescriptionCardProps (+19 more)
+Cohesion: 0.12
+Nodes (16): attachments, backgroundQuotaExhausted(), backgroundRouteSeen, captureServerError(), isBackgroundRoute(), SENTRY_ENABLED, ServerErrorContext, deleteObject() (+8 more)
 
 ### Community 18 - "seed.ts"
 
-Cohesion: 0.07
-Nodes (31): assertWipeAllowed(), isLocalDatabaseUrl(), assignPerm(), client, db, getPermId(), permissions, rolePermissions (+23 more)
+Cohesion: 0.15
+Nodes (11): adminExclude, adminKeys, allSystemRoles, client, db, defaultPlans, memberPermKeys, memberRevoke (+3 more)
 
 ### Community 19 - "reports/service.ts"
 
-Cohesion: 0.23
-Nodes (22): cardSprints, sprints, reportsRoutes, getBoardSummaryReport(), getCumulativeFlowDiagram(), getLeadAndCycleTime(), getProjectSummaryReport(), getProjectVelocity() (+14 more)
+Cohesion: 0.58
+Nodes (9): reportsRoutes, getBoardSummaryReport(), getCumulativeFlowDiagram(), getLeadAndCycleTime(), getProjectSummaryReport(), getProjectVelocity(), getSprintBurndown(), getWorkspacePortfolioHealth() (+1 more)
 
 ### Community 20 - "paths"
 
@@ -460,7 +456,7 @@ Nodes (19): paths, ../../packages/ui/src/components/enterprise-data-grid.tsx, ..
 
 ### Community 21 - "presence.ts"
 
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (3): HybridPresenceStore, InMemoryEntry, PresenceUser
 
 ### Community 22 - "UI Registry Config"
@@ -495,13 +491,13 @@ Nodes (11): compilerOptions, allowJs, jsx, lib, target, extends, ./base.json, DO
 
 ### Community 28 - "enums/index.ts"
 
-Cohesion: 0.05
-Nodes (48): boardMemberRoleEnum, notificationChannelEnum, notificationFrequencyEnum, orgMemberRoleEnum, orgMemberStatusEnum, phaseStatusEnum, planTierEnum, projectMemberRoleEnum (+40 more)
+Cohesion: 0.06
+Nodes (40): boardMemberRoleEnum, notificationChannelEnum, notificationFrequencyEnum, orgMemberRoleEnum, orgMemberStatusEnum, phaseStatusEnum, planTierEnum, projectMemberRoleEnum (+32 more)
 
-### Community 29 - "developer/service.ts"
+### Community 29 - "httpError"
 
-Cohesion: 0.21
-Nodes (21): installedApps, marketplaceApps, developerRoutes, moduleScopeSchema, deleteApiKey(), generateApiKey(), getMarketplaceApp(), hashKey() (+13 more)
+Cohesion: 0.16
+Nodes (32): httpError, developerRoutes, moduleScopeSchema, deleteApiKey(), generateApiKey(), getMarketplaceApp(), hashKey(), installMarketplaceApp() (+24 more)
 
 ### Community 30 - "Log"
 
@@ -556,7 +552,7 @@ Nodes (23): dependencies, axios, @base-ui/react, @boardly/shared-types, class-va
 ### Community 40 - "2026-08-30 — Enterprise Per-Head (Per-Seat) Payment & Billing System (v2)"
 
 Cohesion: 0.01
-Nodes (156): 2026-08-30 — Admin Panel Invoice Interface Alignment & Full Typecheck, 2026-08-30 — Admin Panel Sidebar Responsive & Collapse State UX Fix, 2026-08-30 — Enterprise Per-Head (Per-Seat) Payment & Billing System (v2), 2026-09-02 — Distributed Real-Time Scaling (Dedicated Redis Module), 2026-09-02 — Human-Readable Schema Validation Error Formatting, 2026-09-02 — Top-Level Monorepo Structure & Knowledge Graph Standardization, 2026-09-03 — Enterprise Dual-Pane Task View Redesign (Bitrix24 Layout), 2026-09-03 — Task Detail UX Refinement & Checklist CORS Resolution (+148 more)
+Nodes (157): 2026-08-30 — Admin Panel Invoice Interface Alignment & Full Typecheck, 2026-08-30 — Admin Panel Sidebar Responsive & Collapse State UX Fix, 2026-08-30 — Enterprise Per-Head (Per-Seat) Payment & Billing System (v2), 2026-09-02 — Distributed Real-Time Scaling (Dedicated Redis Module), 2026-09-02 — Human-Readable Schema Validation Error Formatting, 2026-09-02 — Top-Level Monorepo Structure & Knowledge Graph Standardization, 2026-09-03 — Enterprise Dual-Pane Task View Redesign (Bitrix24 Layout), 2026-09-03 — Task Detail UX Refinement & Checklist CORS Resolution (+149 more)
 
 ### Community 41 - "cache.ts"
 
@@ -571,32 +567,32 @@ Nodes (35): 10. Making It Easy to Customize, 11.1 Reporting & Dashboards, 11.2 G
 ### Community 43 - "outbound-engine.ts"
 
 Cohesion: 0.10
-Nodes (42): outboundIntegrationRuns, assertSafeWebhookUrl(), isBlockedIP(), isBlockedIPv4(), safeFetch(), authCache, AuthCallResult, clearOutboundAuthCache() (+34 more)
+Nodes (43): outboundIntegrationRuns, assertSafeWebhookUrl(), isBlockedIP(), isBlockedIPv4(), safeFetch(), authCache, AuthCallResult, clearOutboundAuthCache() (+35 more)
 
 ### Community 44 - "stages/service.ts"
 
-Cohesion: 0.50
-Nodes (9): stageRoutes, createStage(), createStageTemplate(), deleteStage(), deleteStageTemplate(), getStageTemplateWithStages(), listStageTemplates(), updateStage() (+1 more)
+Cohesion: 0.44
+Nodes (10): stageTemplates, stageRoutes, createStage(), createStageTemplate(), deleteStage(), deleteStageTemplate(), getStageTemplateWithStages(), listStageTemplates() (+2 more)
 
-### Community 45 - "useChatStore"
+### Community 45 - "status-enums.type-test.ts"
 
-Cohesion: 0.22
-Nodes (15): ChatPage, ChatFeed(), ChatSidebar(), ChatThreadPane(), useChatRealtime(), GlobalShortcutsOptions, isEditableElement(), useGlobalShortcuts() (+7 more)
+Cohesion: 0.15
+Nodes (7): LinkEntry, CardAccessStatus, GitLinkKind, GitLinkState, InboundEmailStatus, SeatChangeDirection, SeatChangeStatus
 
 ### Community 46 - "shared-types/package.json"
 
 Cohesion: 0.11
 Nodes (17): dependencies, zod, devDependencies, typescript, exports, ./enums, ./permissions, ./schemas (+9 more)
 
-### Community 47 - "docs/service.ts"
+### Community 47 - "projects"
 
-Cohesion: 0.37
-Nodes (12): documentCards, documents, docRoutes, createDocument(), deleteDocument(), generateSlug(), getDocument(), httpError() (+4 more)
+Cohesion: 0.20
+Nodes (19): projects, savedSearches, docRoutes, createDocument(), deleteDocument(), generateSlug(), getDocument(), httpError() (+11 more)
 
 ### Community 48 - "Database"
 
 Cohesion: 0.06
-Nodes (83): Database, cardPhase, bumpOrgCache(), signUp(), makeOrg(), cleanAuthOrgs(), validSignUp, cleanRefreshOrg() (+75 more)
+Nodes (90): Database, cardPhase, bumpOrgCache(), bumpProjectCache(), bumpWorkspaceCache(), signUp(), makeOrg(), cleanAuthOrgs() (+82 more)
 
 ### Community 49 - "exports"
 
@@ -608,15 +604,15 @@ Nodes (48): dependencies, @tanstack/react-table, devDependencies, @types/react, 
 Cohesion: 0.15
 Nodes (13): scripts, db:generate, db:migrate, db:reset, db:seed, db:seed:org, db:studio, dev (+5 more)
 
-### Community 51 - "db"
+### Community 51 - "public-api/service.ts"
 
-Cohesion: 0.13
-Nodes (46): db, apiKeyAuth, extractRawKey(), PublicApiContext, requireApiScope(), ScopeHookCtx, consumeGlobalHit(), consumeModuleHit() (+38 more)
+Cohesion: 0.12
+Nodes (46): verifyApiKeyWithScopes(), apiKeyAuth, assertKnownModule(), extractRawKey(), PublicApiContext, requireApiScope(), ScopeHookCtx, consumeGlobalHit() (+38 more)
 
 ### Community 52 - "org-members.ts"
 
 Cohesion: 0.11
-Nodes (36): workspaceMembers, renderAccountReactivatedEmail(), emitUserEvent(), UserEvent, BackgroundSchema, HttpsUrlSchema, addMember(), ALLOWED_ORG_ROLES (+28 more)
+Nodes (37): workspaceMembers, renderAccountDeactivatedEmail(), renderAccountReactivatedEmail(), emitUserEvent(), UserEvent, BackgroundSchema, HttpsUrlSchema, addMember() (+29 more)
 
 ### Community 53 - "backend/tsconfig.json"
 
@@ -626,12 +622,12 @@ Nodes (16): compilerOptions, noEmit, outDir, paths, rootDir, exclude, extends, i
 ### Community 54 - "dashboard/src/App.tsx"
 
 Cohesion: 0.04
-Nodes (42): AcceptInvite, AdminLayout, AuditLogs, AuthCallback, Branding, DashboardLayout, LabelsAdmin, Login (+34 more)
+Nodes (43): AcceptInvite, AuditLogs, AuthCallback, Billing, Branding, ChatPage, CustomRoles, LabelsAdmin (+35 more)
 
 ### Community 55 - "factories/index.ts"
 
-Cohesion: 0.30
-Nodes (12): BoardMemberRole, createBoard(), createBoardWithCards(), createCard(), createList(), createOrganization(), createOrgMember(), createOrgWithUsers() (+4 more)
+Cohesion: 0.27
+Nodes (13): BoardMemberRole, OrgMemberStatus, createBoard(), createBoardWithCards(), createCard(), createList(), createOrganization(), createOrgMember() (+5 more)
 
 ### Community 56 - "Project Tech Stack — Boardly"
 
@@ -643,25 +639,25 @@ Nodes (29): 10. Summary Table (quick reference), 1. Overview, 2. Dashboard (Web 
 Cohesion: 0.08
 Nodes (24): 10. Tailwind Preset Structure, 1. Color Palette, 2. Typography, 3. Spacing Scale, 4. Border Radius, 5. Shadows, 6. Animation / Transitions, 7. Z-Index Scale (+16 more)
 
-### Community 58 - "orgService.ts"
+### Community 58 - "cn"
 
-Cohesion: 0.08
-Nodes (32): MemberAvatar(), formatRole(), getRoleBadgeClass(), MemberPickerProps, MemberRow(), MemberRowProps, MemberActivitySummary, OrgMember (+24 more)
+Cohesion: 0.05
+Nodes (59): Priorities, Timesheets, Users, TaskChecklistsCardProps, TaskDetailBottomBarProps, TaskDetailHeaderProps, AppearanceModal, ThemeToggleProps (+51 more)
 
 ### Community 59 - "chat/routes.ts"
 
-Cohesion: 0.16
-Nodes (34): chatAttachments, chatChannelMembers, chatChannels, chatMessages, chatReactions, createDirectMessage(), createGroupChannel(), getChannelDetails() (+26 more)
+Cohesion: 0.15
+Nodes (35): chatAttachments, chatChannelMembers, chatChannels, chatMessages, chatReactions, CHAT_UPLOAD_MAX_BYTES, createDirectMessage(), createGroupChannel() (+27 more)
 
-### Community 60 - "organizations/service.ts"
+### Community 60 - "card-labels.ts"
 
-Cohesion: 0.21
-Nodes (19): bumpBoardCache(), bumpProjectCache(), boardRoutes, archiveBoard(), currentChangeCursor(), deleteBoard(), getBoard(), getBoardChanges() (+11 more)
+Cohesion: 0.24
+Nodes (17): bumpBoardCache(), bumpCardAndBoard(), bumpCardCache(), deleteCard(), updateCard(), getProjectIdForCard(), createBoardLabel(), deleteBoardLabel() (+9 more)
 
 ### Community 61 - "useNotifications.ts"
 
 Cohesion: 0.09
-Nodes (57): Notifications, NotificationDropdown(), Tab, NotificationRow, NotificationRowInner(), NotificationRowProps, presentation(), RowPresentation (+49 more)
+Nodes (55): NotificationDropdown(), Tab, NotificationRow, NotificationRowInner(), NotificationRowProps, presentation(), RowPresentation, snippet() (+47 more)
 
 ### Community 62 - "devDependencies"
 
@@ -730,8 +726,8 @@ Nodes (18): 2026-08-26 — Session 48 (E2E Defect Resolution & Platform Stabiliz
 
 ### Community 75 - "presence/presenceService.ts"
 
-Cohesion: 0.11
-Nodes (31): userPresenceOverrides, userWorkingHours, assertChannelAccess(), ChatSocketMessage, handleChatSocketAction(), handlePresenceDisconnect(), handlePresenceSocketAction(), PresenceSocketMessage (+23 more)
+Cohesion: 0.08
+Nodes (38): userPresenceOverrides, userWorkingHours, assertChannelAccess(), ChatSocketMessage, handleChatSocketAction(), handlePresenceDisconnect(), handlePresenceSocketAction(), PresenceSocketMessage (+30 more)
 
 ### Community 76 - "Super Admin TS Config"
 
@@ -741,7 +737,7 @@ Nodes (6): compilerOptions, baseUrl, ignoreDeprecations, paths, files, reference
 ### Community 77 - "emailTemplates.ts"
 
 Cohesion: 0.09
-Nodes (17): DeactivatedEmailOptions, DowngradeBlockedOptions, EnterpriseInvoiceSentOptions, formatExpiry(), GuestOverageOptions, InviteEmailOptions, PaymentFailedOptions, ReactivatedEmailOptions (+9 more)
+Nodes (16): DeactivatedEmailOptions, DowngradeBlockedOptions, EnterpriseInvoiceSentOptions, formatExpiry(), GuestOverageOptions, InviteEmailOptions, PaymentFailedOptions, ReactivatedEmailOptions (+8 more)
 
 ### Community 78 - "shared-types/tsconfig.json"
 
@@ -750,8 +746,8 @@ Nodes (10): compilerOptions, baseUrl, outDir, exclude, extends, include, dist, n
 
 ### Community 79 - "inbound-service.ts"
 
-Cohesion: 0.16
-Nodes (24): inboundWebhookDeliveries, inboundWebhookEndpoints, canDecryptSecret(), decryptSecret(), encryptSecret(), integrationKey(), randomToken(), sha256Hex() (+16 more)
+Cohesion: 0.18
+Nodes (23): inboundWebhookDeliveries, inboundWebhookEndpoints, canDecryptSecret(), decryptSecret(), encryptSecret(), integrationKey(), randomToken(), sha256Hex() (+15 more)
 
 ### Community 80 - "Dashboard TS Config"
 
@@ -760,8 +756,8 @@ Nodes (4): compilerOptions, paths, files, references
 
 ### Community 81 - "useDialogClose"
 
-Cohesion: 0.05
-Nodes (85): Billing, CloneCardDialog(), CloneCardDialogProps, CloneMode, toDateInput(), CreateTaskModal(), ImportModalProps, BoardHeader() (+77 more)
+Cohesion: 0.06
+Nodes (91): AppearanceModal(), AppearanceModalProps, STATUS_STYLES, CloneCardDialog(), CloneCardDialogProps, CloneMode, toDateInput(), FormBuilderModalProps (+83 more)
 
 ### Community 82 - "compilerOptions"
 
@@ -771,22 +767,22 @@ Nodes (19): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib
 ### Community 83 - "v1.ts"
 
 Cohesion: 0.05
-Nodes (79): automations, formSubmissions, intakeForms, integrations, assertBoundedJson(), BoundedJsonOptions, DEFAULTS, FORBIDDEN_KEYS (+71 more)
+Nodes (79): db, inboundEmailTokens, integrations, timeLogs, assertBoundedJson(), BoundedJsonOptions, DEFAULTS, FORBIDDEN_KEYS (+71 more)
 
 ### Community 84 - "DATABASE_SCHEMA.md — Boardly Drizzle ORM Schema Reference"
 
 Cohesion: 0.10
 Nodes (20): 11. Time Tracking, 12. Notifications, 15. Card Events (for Reporting), 18. Single Sign-On (SSO) & SCIM Directory Sync, 19. Public Developer API Keys, 20. Marketplace Apps & Power-Ups, 21. Mobile Push Devices, 22. Priorities (+12 more)
 
-### Community 85 - "ChatThreadPane.tsx"
+### Community 85 - "org.routes.test.ts"
 
-Cohesion: 0.17
-Nodes (10): COMMON_EMOJIS, TaskMentionPickerModal(), TaskMentionPickerModalProps, TaskPreviewCard(), TaskPreviewCardProps, ALLOWED_URL_SCHEMES, MarkdownRenderer, MarkdownRendererImpl() (+2 more)
+Cohesion: 0.21
+Nodes (8): BOARD_PERMISSIONS, CARD_PERMISSIONS, CHAT_PERMISSIONS, ORG_PERMISSIONS, PLATFORM_PERMISSIONS, PROJECT_PERMISSIONS, NOTE: 'org.delete' intentionally appears in both PLATFORM_PERMISSIONS, WORKSPACE_PERMISSIONS
 
-### Community 86 - "getInitials"
+### Community 86 - "warnSwallowed"
 
-Cohesion: 0.19
-Nodes (17): ChatSidebarProps, ChatFeedHeader(), GlobalChatDock(), NewChannelModal(), NewChannelModalProps, NewDirectMessageModal(), NewDirectMessageModalProps, PresenceBadge() (+9 more)
+Cohesion: 0.44
+Nodes (11): warnSwallowed(), createBulkChecklistItems(), createChecklist(), createChecklistItem(), deleteChecklist(), deleteChecklistItem(), updateChecklist(), updateChecklistItem() (+3 more)
 
 ### Community 87 - "RedisService"
 
@@ -801,17 +797,22 @@ Nodes (28): inboxItemState, inboxRoutes, archiveInboxItem(), clampPageLimit(), d
 ### Community 89 - "project-engine.ts"
 
 Cohesion: 0.08
-Nodes (62): automationRuleCursors, automationRuleRuns, labels, projectAutomationRules, Fixture, setupFixture(), uniq(), ActionResult (+54 more)
+Nodes (62): automationRuleCursors, automationRuleRuns, organizationRoleMembers, projectAutomationRules, Fixture, setupFixture(), uniq(), ActionResult (+54 more)
 
-### Community 90 - "users"
+### Community 90 - "auth/routes.ts"
 
-Cohesion: 0.08
-Nodes (62): auditLog, organizationMembers, ssoConfigurations, ssoLoginStates, users, userCacheKey(), signAccessToken(), durationToMs() (+54 more)
+Cohesion: 0.05
+Nodes (79): invitations, organizations, plans, ssoConfigurations, ssoLoginStates, subscriptions, userCacheKey(), requirePlatformAdmin() (+71 more)
 
 ### Community 91 - "RuleEditor.tsx"
 
 Cohesion: 0.04
-Nodes (61): ProjectAutomation, Timesheets, ACTION_OPTIONS, ActionKind, actionLabel(), describeDraft(), EVENT_OPTIONS, RuleEditor() (+53 more)
+Nodes (67): ProjectAutomation, ACTION_OPTIONS, ActionKind, actionLabel(), describeDraft(), EVENT_OPTIONS, MemberAvatar(), RuleEditor() (+59 more)
+
+### Community 93 - "isRedisAvailable"
+
+Cohesion: 0.26
+Nodes (8): areUsersOnline(), DEFAULT_WORKING_SCHEDULE, isUserOnline(), recordUserDisconnect(), recordUserHeartbeat(), getDataClient(), isRedisAvailable(), RedisPresenceStore
 
 ### Community 94 - "PROMPT_PATTERNS.md — AI Prompt Guide for Boardly"
 
@@ -845,18 +846,18 @@ Nodes (13): Board-level, Card-level, Chat-level, Default Role → Permission Map
 
 ### Community 100 - "scan.ts"
 
-Cohesion: 0.11
-Nodes (26): copyObject(), getObjectBytes(), sha256Hex(), backoffMs(), bumpError(), clamavScan(), clamavScanStream(), drain() (+18 more)
+Cohesion: 0.10
+Nodes (27): copyObject(), sha256Hex(), createdEmails, createdOrgIds, backoffMs(), bumpError(), clamavScan(), clamavScanStream() (+19 more)
 
 ### Community 102 - "paths"
 
 Cohesion: 0.12
 Nodes (17): paths, ../../packages/ui/src/components/card.tsx, ../../packages/ui/src/components/dialog.tsx, ../../packages/ui/src/components/dropdown-menu.tsx, ../../packages/ui/src/components/enterprise-data-grid.tsx, ../../packages/ui/src/components/input.tsx, ../../packages/ui/src/components/select.tsx, ../../packages/ui/src/hooks/useFocusReturn.ts (+9 more)
 
-### Community 103 - "useEscapeKey"
+### Community 103 - "reset.ts"
 
-Cohesion: 0.18
-Nodes (13): CardViewers(), Viewer, ChatDetailsPane(), EXTRA_EMOJIS, MessageContextMenu(), MessageContextMenuProps, MessageMenuAction, QUICK_REACTION_EMOJIS (+5 more)
+Cohesion: 0.27
+Nodes (8): assertWipeAllowed(), isLocalDatabaseUrl(), assignPerm(), client, db, getPermId(), permissions, rolePermissions
 
 ### Community 104 - "calendar/service.ts"
 
@@ -875,18 +876,18 @@ Nodes (7): 7. List & Card Layer, `card_assignees`, `card_labels`, `card_particip
 
 ### Community 108 - "card-crud.ts"
 
-Cohesion: 0.07
-Nodes (49): attachments, boards, calendarEventLinks, cardAssignees, cardEvents, cardLabels, cardParticipants, cards (+41 more)
+Cohesion: 0.09
+Nodes (41): boards, cardAssignees, cardLabels, cardParticipants, cards, cardWatchers, checklistItems, checklists (+33 more)
 
 ### Community 109 - "dev.sh.test.sh"
 
 Cohesion: 0.09
 Nodes (36): db_is_local(), db_target(), load_dotenv(), no_local_containers(), require_writable_target(), run_in_backend(), db.sh script, assert_eq() (+28 more)
 
-### Community 110 - "env.ts"
+### Community 110 - "db/index.ts"
 
-Cohesion: 0.04
-Nodes (59): applyStep(), readLedger(), runAllSteps(), runBootMigrations(), BOOT_STEPS, BootStep, disconnectDb(), db (+51 more)
+Cohesion: 0.05
+Nodes (57): applyStep(), readLedger(), runAllSteps(), runBootMigrations(), BOOT_STEPS, BootStep, disconnectDb(), rawReadDb (+49 more)
 
 ### Community 111 - "compilerOptions"
 
@@ -905,8 +906,8 @@ Nodes (10): formatRecipient(), getResendClient(), getSESTransport(), getSMTPTran
 
 ### Community 114 - "lib/eden.ts"
 
-Cohesion: 0.22
-Nodes (7): applySecurityHeaders(), NOTE: keep this a plain function, not an Elysia plugin. Both, SECURITY_HEADERS, authHeaders(), eden, EdenClient, edenV1
+Cohesion: 0.40
+Nodes (4): authHeaders(), eden, EdenClient, edenV1
 
 ### Community 115 - "AI Coding Assistant Guidelines (Boardly)"
 
@@ -923,15 +924,10 @@ Nodes (5): 10. Sprints & Phases, `card_phase`, `card_sprints`, `phases`, `sprint
 Cohesion: 0.40
 Nodes (5): 8. Card Content, `attachments`, `checklist_items`, `checklists`, `comments`
 
-### Community 121 - "MemoryTokenBucketStore"
-
-Cohesion: 0.19
-Nodes (6): Bucket, BucketDecision, bucketTtlSeconds(), memoryRateLimiterStore, MemoryTokenBucketStore, enforceInMemory()
-
 ### Community 122 - "users-service.ts"
 
 Cohesion: 0.20
-Nodes (20): resolveApiActor(), applyMemberUpdate(), assertLength(), assertSyncRole(), assertSyncStatus(), emit(), getMembership(), membershipConditions() (+12 more)
+Nodes (21): publicUserRoutes, resolveApiActor(), applyMemberUpdate(), assertLength(), assertSyncRole(), assertSyncStatus(), emit(), getMembership() (+13 more)
 
 ### Community 123 - "3. RBAC"
 
@@ -951,7 +947,7 @@ Nodes (16): Reveal(), Compare(), Integrations(), LogoBar(), ProductTour(), Signu
 ### Community 127 - "git/service.ts"
 
 Cohesion: 0.13
-Nodes (34): gitLinks, gitRepositories, stageTemplates, gitRoutes, gitWebhookRoutes, openSecret(), NOTE: Elysia's body-parsing hook is `parse`, not `type` — `type: 'text'`, branchNameFor() (+26 more)
+Nodes (34): createdEmails, createdOrgIds, track(), gitRoutes, gitWebhookRoutes, openSecret(), NOTE: Elysia's body-parsing hook is `parse`, not `type` — `type: 'text'`, branchNameFor() (+26 more)
 
 ### Community 128 - "DECISIONS.md — Architecture Decision Records"
 
@@ -970,8 +966,8 @@ Nodes (4): types, react, react-dom, vite/client
 
 ### Community 134 - "integrationsApi.ts"
 
-Cohesion: 0.10
-Nodes (34): ApiKeyList(), Props, ApiKeysTab(), InboundCreateForm(), Props, Props, InboundTab(), QUERY_KEY (+26 more)
+Cohesion: 0.14
+Nodes (22): ApiKeysTab(), InboundCreateForm(), Props, Props, InboundTab(), QUERY_KEY, baseApiUrl(), formatNumber() (+14 more)
 
 ### Community 135 - "13. Activity & Audit"
 
@@ -993,15 +989,15 @@ Nodes (3): 16. Docs & Wiki, `document_cards`, `documents`
 Cohesion: 0.67
 Nodes (3): 17. Intake Forms & SLAs, `form_submissions`, `intake_forms`
 
-### Community 140 - "inbound/routes.ts"
+### Community 140 - "PermissionKey"
 
-Cohesion: 0.18
-Nodes (16): inboundEmailTokens, projects, savedSearches, assertTargetInOrg(), GenericEnvelope, inboundTokenRoutes, RFC-2822, verifyGenericHmac() (+8 more)
+Cohesion: 0.47
+Nodes (5): Can(), CanAll(), CanAllProps, CanProps, PermissionKey
 
 ### Community 141 - "rateLimiter.ts"
 
-Cohesion: 0.16
-Nodes (16): resolveOrgPlanTier(), clientIp(), executeLuaTokenBucket(), metrics, PLAN_RATE_LIMITS, PRE_AUTH_LIMIT, RATE_LIMIT_EXEMPT_PREFIXES, RateLimitConfig (+8 more)
+Cohesion: 0.18
+Nodes (14): Bucket, BucketDecision, bucketTtlSeconds(), memoryRateLimiterStore, clientIp(), enforceInMemory(), executeLuaTokenBucket(), metrics (+6 more)
 
 ### Community 142 - "4. Workspace Layer"
 
@@ -1018,20 +1014,20 @@ Nodes (3): 5. Project Layer, `project_members`, `projects`
 Cohesion: 0.07
 Nodes (29): 2026-10-02 — Inbound Email: `postal-mime`, Capability Tokens, and Terminal Receive States, 2026-10-03 — Auth Failure Statuses Are Distinct; Empty-Org Fallback Stays Log-Only, 2026-10-03 — Backend Cards Service Domain Submodule Decomposition, 2026-10-03 — Calendar Component Decomposition (1,605 → 442 lines), 2026-10-03 — Cross-Tenant Hardening: Per-Query Org Filters Are the Isolation Mechanism, 2026-10-03 — Decomposition of Monolithic TaskDetailView Component, 2026-10-03 — Degraded Modes Enforce Locally; SSO State Moves to the Database, 2026-10-03 — Kanban BoardView Component Decomposition (1,968 → 390 lines) (+21 more)
 
-### Community 149 - "chatService.ts"
+### Community 149 - "useAuthStore"
 
-Cohesion: 0.12
-Nodes (25): MediaRow, ChatDetailsPaneProps, ChatFeedProps, ChatThreadPaneProps, ChatFeedComposer(), ChatFeedComposerProps, ChatFeedHeaderProps, PinnedMessageBanner() (+17 more)
+Cohesion: 0.05
+Nodes (102): CardViewers(), Viewer, CreateTaskFromMessageModal(), MentionCommentBox(), MentionCommentBoxProps, ChatDetailsPane(), ChatDetailsPaneProps, ChatFeed() (+94 more)
 
 ### Community 151 - "lib"
 
 Cohesion: 0.67
 Nodes (3): lib, DOM, ES2023
 
-### Community 152 - "httpError"
+### Community 152 - "components/service.ts"
 
 Cohesion: 0.17
-Nodes (27): assignmentRules, cardComponents, components, httpError, componentRoutes, ScopeBody, addComponentToCard(), applyRule() (+19 more)
+Nodes (25): assignmentRules, cardComponents, components, componentRoutes, ScopeBody, addComponentToCard(), applyRule(), ComponentScope (+17 more)
 
 ### Community 154 - "SettingsShell.tsx"
 
@@ -1068,15 +1064,15 @@ Nodes (16): DemoCardView(), DemoColumnView(), load(), useDemoBoard(), LiveDemo()
 Cohesion: 0.13
 Nodes (15): CardPeople(), ICONS, DomainModel(), Panels(), Planning(), Stages(), BOARD_ROLES, CARD_DIMENSIONS (+7 more)
 
-### Community 170 - "shared-types/src/index.ts"
+### Community 170 - "permissions-resolver.ts"
 
-Cohesion: 0.14
-Nodes (16): ALL_ACCESS_ROLES, MEMBER_BASELINE_KEYS, PERMISSION_ALIASES, PERMISSION_DENIED_CODE, resolveUserPermissions(), ROLE_BASELINE_KEYS, roleTitleFor(), satisfiesPermission() (+8 more)
+Cohesion: 0.19
+Nodes (12): ALL_ACCESS_ROLES, MEMBER_BASELINE_KEYS, PERMISSION_ALIASES, PERMISSION_DENIED_CODE, resolveUserPermissions(), ROLE_BASELINE_KEYS, roleTitleFor(), satisfiesPermission() (+4 more)
 
-### Community 171 - "pages/Integrations.tsx"
+### Community 171 - "api"
 
-Cohesion: 0.16
-Nodes (11): GitDevSection(), retryServerFaults(), STATE_STYLES, GitLink, GitRepository, gitService, Integration, IntegrationProvider (+3 more)
+Cohesion: 0.08
+Nodes (29): ProjectPhases, ProjectSprints, api, GitLink, GitRepository, gitService, phasesService, TrashedItem (+21 more)
 
 ### Community 172 - "React + TypeScript + Vite"
 
@@ -1098,55 +1094,55 @@ Nodes (3): @boardly/backend, ../backend/src/*, ../backend/src/index.ts
 Cohesion: 0.25
 Nodes (6): build, env, VITE_GIT_SHA, headers, rewrites, $schema
 
-### Community 178 - "ChatMessageItem.tsx"
+### Community 178 - "TaskChatPane.tsx"
 
-Cohesion: 0.16
-Nodes (13): CreateTaskFromMessageModalProps, MemberPicker(), parseQuotedMessage(), NOTE: variation selectors (U+FE00–FE0F are combining marks) must not sit, ChatMessageItem(), ChatMessageItemProps, TaskChatComposer(), TaskChatComposerProps (+5 more)
+Cohesion: 0.10
+Nodes (28): CreateTaskFromMessageModalProps, formatRole(), getRoleBadgeClass(), MemberPicker(), MemberPickerProps, MemberRow(), MemberRowProps, formatActivityText() (+20 more)
 
-### Community 184 - "dashboard/src/lib/sentry.ts"
+### Community 184 - "themeStore.ts"
 
-Cohesion: 0.12
-Nodes (8): RootErrorBoundary, captureApiError(), captureRenderError(), DSN, IGNORED_HTTP_STATUSES, initSentry(), RELEASE, SENTRY_ENABLED
+Cohesion: 0.07
+Nodes (22): App(), RootErrorBoundary, RootErrorBoundaryProps, RootErrorBoundaryState, ThemeToggle(), captureApiError(), captureRenderError(), DSN (+14 more)
 
 ### Community 187 - "SectionHeading.tsx"
 
 Cohesion: 0.20
 Nodes (12): SectionHeading(), Faq(), Roadmap(), Security(), Stack(), ACTUAL_STACK, ENTERPRISE_CHECKLIST, FAQS (+4 more)
 
-### Community 195 - "auth-status.test.ts"
+### Community 195 - "check-permissions.ts"
 
-Cohesion: 0.40
-Nodes (5): emails, fetchProbe(), orgIds, probeApp(), userIds
+Cohesion: 0.33
+Nodes (3): RBAC_SEED_SCRIPTS, registry, ROOT
 
-### Community 196 - "pubsub.ts"
+### Community 196 - "security-headers.ts"
 
-Cohesion: 0.20
-Nodes (7): onRedisBroadcastTestMessage(), INSTANCE_ID, MessageHandler, onRedisBroadcast(), publishToRedis(), PubSubService, RealtimeBroadcastMessage
+Cohesion: 0.60
+Nodes (3): applySecurityHeaders(), NOTE: keep this a plain function, not an Elysia plugin. Both, SECURITY_HEADERS
 
 ### Community 197 - "remote-mode.sh.test.sh"
 
 Cohesion: 0.30
 Nodes (14): assert_contains(), assert_eq(), assert_not_contains(), bun_ran_db_script(), docker_was_called(), no(), ok(), pick_port() (+6 more)
 
-### Community 200 - "outboundState.ts"
+### Community 200 - "OutboundTab.tsx"
 
-Cohesion: 0.15
-Nodes (22): FieldMapping, crmFieldOptions(), draftFromIntegration(), emptyMapping(), emptyOutboundDraft(), headersToText(), isUrl(), MappingDraft (+14 more)
+Cohesion: 0.18
+Nodes (23): createOutbound(), deleteOutbound(), listOutbound(), setOutboundActive(), testOutbound(), updateOutbound(), draftFromIntegration(), emptyOutboundDraft() (+15 more)
 
-### Community 201 - "ChatMessageCard.tsx"
+### Community 201 - "MediaStatus"
 
-Cohesion: 0.23
-Nodes (13): TaskAttachmentsCard(), TaskAttachmentsCardProps, ChatMessageCard, ChatMessageCardInner(), ChatMessageCardProps, COMMON_EMOJIS, isOnlineStatus(), selectNewestReadAt() (+5 more)
+Cohesion: 0.67
+Nodes (4): MediaRow, MediaAttachment, MediaScanStatus, MediaStatus
 
 ### Community 202 - "Hero.tsx"
 
 Cohesion: 0.21
 Nodes (8): metadata, Footer(), Navbar(), Hero(), MINI_COLS, APP_LINKS, FOOTER_COLS, NAV_LINKS
 
-### Community 203 - "integration-hub.ts"
+### Community 203 - "OutboundMappingEditor.tsx"
 
-Cohesion: 0.17
-Nodes (11): API_MODULE_IDS, ApiFieldType, ApiModuleDefinition, ApiModuleField, AUTH_PLACEHOLDERS, AuthPlaceholder, FIELD_MAPPING_MODES, OUTBOUND_TRIGGERS (+3 more)
+Cohesion: 0.13
+Nodes (21): FieldMapping, crmFieldOptions(), emptyMapping(), MappingDraft, OutboundMappingEditor(), Props, API_MODULE_IDS, ApiFieldType (+13 more)
 
 ### Community 204 - "phases/service.ts"
 
@@ -1185,8 +1181,8 @@ Nodes (10): GIT_SHA, SENTRY_AUTH_TOKEN, SENTRY_DSN, SENTRY_ENABLED, SENTRY_ORG, 
 
 ### Community 215 - "outbound-mapping.ts"
 
-Cohesion: 0.23
-Nodes (11): assign(), buildMappedPayload(), coerceStatic(), flattenJsonSchema(), formatDateValue(), getPath(), MappingContext, resolveMappingValue() (+3 more)
+Cohesion: 0.29
+Nodes (9): assign(), buildMappedPayload(), coerceStatic(), formatDateValue(), getPath(), MappingContext, resolveMappingValue(), setPath() (+1 more)
 
 ### Community 216 - "hookOrder.contract.test.ts"
 
@@ -1257,11 +1253,6 @@ Nodes (3): offenders, PENDING, SRC
 
 Cohesion: 0.33
 Nodes (6): 25. Team Chat, `chat_attachments` / `chat_reactions`, `chat_channel_members`, `chat_channels`, `chat_messages`, `user_presence_overrides`
-
-### Community 231 - "threading.ts"
-
-Cohesion: 0.38
-Nodes (8): renderCommentEmail(), renderMentionEmail(), boardReplyTo(), cardMessageId(), inboundDomain(), sendThreadedCardEmail(), stripHtml(), ThreadedCardEmailInput
 
 ### Community 232 - "Boardly Documentation Index"
 
@@ -1388,47 +1379,32 @@ Nodes (3): 2. Billing, `plans`, `subscriptions`
 Cohesion: 0.67
 Nodes (3): 9. Custom Stages, `stage_templates`, `stages`
 
-### Community 303 - "DatePicker"
-
-Cohesion: 0.33
-Nodes (8): DatePicker(), DatePickerProps, formatDisplay(), MONTH_NAMES, parseISODate(), toISODate(), WEEKDAYS_MON_FIRST, WEEKDAYS_SUN_FIRST
-
 ### Community 304 - "authStore.login.test.ts"
 
 Cohesion: 0.25
 Nodes (4): apiGet, getCalls, ls, ME_USER
 
-### Community 305 - "MentionAutocomplete.tsx"
-
-Cohesion: 0.33
-Nodes (5): MentionMember, PresenceStatus, STATUS_RING, useMentionAutocomplete(), UseMentionAutocompleteArgs
-
-### Community 306 - "TimezoneComposerBanner.tsx"
-
-Cohesion: 0.50
-Nodes (4): TimezoneComposerBanner(), TimezoneComposerBannerProps, UserPresence, ChatStoreState
-
 ## Knowledge Gaps
 
-- **1899 isolated node(s):** `singleQuote`, `semi`, `tabWidth`, `trailingComma`, `printWidth` (+1894 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2185 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1900 isolated node(s):** `singleQuote`, `semi`, `tabWidth`, `trailingComma`, `printWidth` (+1895 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2186 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **90 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `httpError` connect `httpError` to `storage.ts`, `cards/routes.ts`, `inbound/routes.ts`, `rateLimiter.ts`, `inbound/service.ts`, `schema/index.ts`, `reports/service.ts`, `developer/service.ts`, `outbound-engine.ts`, `stages/service.ts`, `Database`, `db`, `org-members.ts`, `chat/routes.ts`, `organizations/service.ts`, `inbound-service.ts`, `media/routes.ts`, `v1.ts`, `inbox/service.ts`, `project-engine.ts`, `users`, `access.ts`, `calendar/service.ts`, `card-crud.ts`, `users-service.ts`?**
+- **Why does `httpError` connect `httpError` to `storage.ts`, `cards/routes.ts`, `inbound/service.ts`, `schema/index.ts`, `components/service.ts`, `outbound-engine.ts`, `stages/service.ts`, `Database`, `public-api/service.ts`, `org-members.ts`, `chat/routes.ts`, `card-labels.ts`, `inbound-service.ts`, `media/routes.ts`, `v1.ts`, `warnSwallowed`, `inbox/service.ts`, `project-engine.ts`, `auth/routes.ts`, `access.ts`, `calendar/service.ts`, `card-crud.ts`, `db/index.ts`, `users-service.ts`?**
   _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **Why does `MediaStatus` connect `chatService.ts` to `scan.ts`, `storage.ts`, `dashboard/src/lib/api.ts`, `env.ts`, `schema/index.ts`, `enums/index.ts`?**
+- **Why does `MediaStatus` connect `MediaStatus` to `scan.ts`, `storage.ts`, `dashboard/src/lib/api.ts`, `status-enums.type-test.ts`, `schema/index.ts`, `gc.ts`, `useAuthStore`, `enums/index.ts`?**
   _High betweenness centrality (0.016) - this node is a cross-community bridge._
-- **Why does `MediaScanStatus` connect `chatService.ts` to `scan.ts`, `storage.ts`, `dashboard/src/lib/api.ts`, `schema/index.ts`, `enums/index.ts`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+- **Why does `MediaScanStatus` connect `MediaStatus` to `scan.ts`, `storage.ts`, `dashboard/src/lib/api.ts`, `status-enums.type-test.ts`, `schema/index.ts`, `useAuthStore`, `enums/index.ts`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **What connects `singleQuote`, `semi`, `tabWidth` to the rest of the system?**
-  _1899 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `cn` be split into smaller, more focused modules?**
-  _Cohesion score 0.05269497139415839 - nodes in this community are weakly interconnected._
+  _1900 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `AppSidebar.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.047530864197530866 - nodes in this community are weakly interconnected._
 - **Should `schemas/index.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.019417475728155338 - nodes in this community are weakly interconnected._
-- **Should `button.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.09535005224660396 - nodes in this community are weakly interconnected._
+- **Should `select.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.11219512195121951 - nodes in this community are weakly interconnected._
