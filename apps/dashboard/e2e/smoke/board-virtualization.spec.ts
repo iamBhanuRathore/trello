@@ -139,6 +139,10 @@ test.describe('board column virtualization', () => {
     page,
     request,
   }) => {
+    // Seeding 25 cards + board load + drag + post-drop poll comfortably
+    // exceeds the default 30s on a remote-backed dev DB; the beforeAll
+    // setTimeout only covers the hook's own test. Budget for the whole flow.
+    test.setTimeout(120_000);
     // Guard against the update-loop class of regression: a render cycle that
     // never settles white-screens the board instead of failing a small
     // assertion, so watch for it explicitly.

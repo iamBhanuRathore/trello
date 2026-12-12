@@ -7,7 +7,7 @@ import {
   plans,
   subscriptions,
 } from '../../db/schema/index';
-import { httpError, type RefreshContext } from './auth-common';
+import { httpError, permissionListFor, type RefreshContext } from './auth-common';
 import { issueTokenPair } from './auth-tokens';
 import { logger } from '../../lib/logger';
 
@@ -130,6 +130,7 @@ export async function signUp(db: Database, input: SignUpInput, ctx: RefreshConte
       timezone: result.user.timezone ?? 'UTC',
       twoFactorEnabled: result.user.twoFactorEnabled ?? false,
       createdAt: result.user.createdAt,
+      permissions: await permissionListFor(db, result.user.id, result.organization.id),
     },
     organization: { id: result.organization.id, slug: result.organization.slug },
   };
@@ -228,6 +229,7 @@ export async function signIn(db: Database, input: SignInInput, ctx: RefreshConte
       twoFactorEnabled: user.twoFactorEnabled ?? false,
       lastLoginAt: new Date().toISOString(),
       createdAt: user.createdAt,
+      permissions: await permissionListFor(db, user.id, organizationId),
     },
   };
 }

@@ -47,6 +47,10 @@ test.describe('axe: authenticated routes', () => {
     await page.goto('/calendar');
     // Month view renders day cells + task chips (MonthGrid conversions).
     await expect(page.getByText('Mon').first()).toBeVisible({ timeout: 10000 });
+    // Audit the settled page: while the feed refetches, the header shows an
+    // animate-pulse "Updating…" indicator whose mid-animation opacity blend
+    // fails color-contrast (the resting text passes). Wait it out.
+    await expect(page.getByText('Updating…')).toBeHidden({ timeout: 10000 });
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });

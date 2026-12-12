@@ -71,7 +71,10 @@ export const KanbanCardView = memo(function KanbanCardView({
   // When dragging the item inside the list, render an elegant ghost placeholder slot
   if (isDragging && !isOverlay) {
     return (
-      <div className="w-full min-h-[76px] rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 transition-all duration-200 pointer-events-none" />
+      <div
+        data-card-id={card.id}
+        className="w-full min-h-[76px] rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 transition-all duration-200 pointer-events-none"
+      />
     );
   }
 
@@ -85,6 +88,9 @@ export const KanbanCardView = memo(function KanbanCardView({
   return (
     <div
       ref={cardRef}
+      // Tile identity hook for e2e/debugging. The drag overlay is a clone, not
+      // a board tile, so it stays unmarked.
+      data-card-id={isOverlay ? undefined : card.id}
       className="relative select-none group"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}

@@ -7,7 +7,7 @@ import {
   invitations,
   auditLog,
 } from '../../db/schema/index';
-import { httpError, type RefreshContext } from './auth-common';
+import { httpError, permissionListFor, type RefreshContext } from './auth-common';
 import { issueTokenPair } from './auth-tokens';
 
 // ─── getInvitationInfo ────────────────────────────────────────────────────────
@@ -260,6 +260,7 @@ export async function acceptInvitation(
       timezone: user.timezone ?? 'UTC',
       twoFactorEnabled: user.twoFactorEnabled ?? false,
       createdAt: user.createdAt,
+      permissions: await permissionListFor(db, user.id, org.id),
     },
     organization: {
       id: org.id,

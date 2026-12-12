@@ -1384,8 +1384,8 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
         <ConfirmDialog
           open={showUnsavedPrompt}
           onOpenChange={unsavedPromptClose}
-          title="Unsaved requirement changes"
-          description="You have unsaved changes in the task requirement. If you navigate away or close, these edits will be permanently lost."
+          title="Unsaved changes"
+          description="You have unsaved changes to this task. If you close without saving, these edits will be permanently lost."
           confirmLabel="Discard changes"
           variant="destructive"
           onConfirm={() => {

@@ -62,6 +62,10 @@ describe('signUp', () => {
     expect(result.user.email).toBe('alice@test.example');
     expect(result.user.name).toBe('Alice Test');
     expect(result.organization.slug).toBe('alice-corp');
+    // Login payloads carry the effective permission list (same shape as
+    // GET /auth/me) so clients hydrate gated UI without a reload round-trip.
+    expect(result.user.permissions).toBeArray();
+    expect(result.user.permissions).toContain('workspace.create');
 
     // Verify DB records
     const users = await db
@@ -105,6 +109,13 @@ describe('signIn', () => {
     const result = await signIn(db, { email: validSignUp.email, password: validSignUp.password });
     expect(result.accessToken).toBeString();
     expect(result.refreshToken).toBeString();
+    // Regression: sign-in omitted `permissions`, so every permission-gated
+    // control stayed hidden after a fresh UI login until a page reload ran
+    // /auth/me. The payload must match the /me shape.
+    expect(result.user.permissions).toBeArray();
+    expect(result.user.permissions).toContain('workspace.create');
+    const me = await getMe(db, result.user.id);
+    expect(result.user.permissions).toEqual(me.permissions);
   });
 
   it('throws 401 for wrong password', async () => {

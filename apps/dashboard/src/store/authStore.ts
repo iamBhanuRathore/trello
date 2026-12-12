@@ -131,6 +131,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user: data.user, isAuthenticated: true, isLoading: false, authResolved: true });
     resetInFlight();
     resetSessionCaches();
+    // A login payload without permissions (older/other auth flows) would
+    // leave every permission-gated control hidden until a full reload runs
+    // checkAuth. Hydrate from /auth/me now — single-flight dedupes it.
+    if (!data.user.permissions) {
+      void useAuthStore
+        .getState()
+        .checkAuth()
+        .catch(() => {});
+    }
   },
   logout: async () => {
     try {

@@ -1,5 +1,7 @@
 import { createHash } from 'crypto';
+import type { Database } from '../../db/index';
 import { env } from '../../lib/env';
+import { resolveUserPermissions } from '../../lib/permissions-resolver';
 
 // ─── Errors ───────────────────────────────────────────────────────────────────
 import { httpError } from '../../lib/errors';
@@ -8,6 +10,22 @@ export { httpError };
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Effective permission list for an auth payload (sign-in/up, invitation
+ * accept, SSO callback). Mirrors GET /auth/me so a fresh login hydrates the
+ * client's permission-gated UI immediately instead of staying blank until a
+ * full reload re-runs checkAuth. Empty org (no membership) fail-closes to
+ * [], same as loadMe.
+ */
+export async function permissionListFor(
+  db: Database,
+  userId: string,
+  organizationId: string
+): Promise<string[]> {
+  if (!organizationId) return [];
+  return [...(await resolveUserPermissions(db, userId, organizationId))];
 }
 
 /** Truncated sha256 for request metadata (UA / IP) — fixed 64-char column. */

@@ -91,6 +91,15 @@ export function BoardView() {
   // always current and, being handler-only, costs no re-render.
   const dragSnapshotRef = useRef<KanbanList[] | null>(null);
   const dragSourceListRef = useRef<string | null>(null);
+  // Last cross-container splice applied by handleDragOver, with its timestamp.
+  // When the pointer pauses in the gap between columns, the collision
+  // fallback can flip the over-target back and forth; splicing on every flip
+  // moves the card (and its rect) back and forth, dnd-kit re-measures on each
+  // DOM mutation, and the measure→render→splice cycle blows past React's
+  // update-depth limit and crashes the board. A reverse move within 300ms of
+  // the applied one is that oscillation, not intent — ignore it. A deliberate
+  // move back after dwelling still applies (the window has expired).
+  const lastCrossMoveRef = useRef<{ fromId: string; toId: string; at: number } | null>(null);
   // Timestamp of the last explicit modal close. Closing unmounts the dialog
   // mid-gesture, so the same pointer's click can land on the board tile
   // beneath and instantly reopen it (close → reopen "needs two closes").
@@ -194,6 +203,7 @@ export function BoardView() {
       dragSnapshotRef.current = lists;
       dragSourceListRef.current =
         lists.find((l) => l.cards.some((c) => c.id === event.active.id))?.id ?? null;
+      lastCrossMoveRef.current = null;
 
       if (!canMoveCard) return;
       const { active } = event;
@@ -222,6 +232,24 @@ export function BoardView() {
       if (!activeContainer || !overContainer || activeContainer.id === overContainer.id) {
         return;
       }
+
+      // Oscillation guard (see lastCrossMoveRef): ignore an immediate reversal
+      // of the splice just applied — that is collision flip-flop in the
+      // inter-column gap, and honouring it loops dnd-kit into a crash.
+      const lastMove = lastCrossMoveRef.current;
+      if (
+        lastMove &&
+        lastMove.fromId === overContainer.id &&
+        lastMove.toId === activeContainer.id &&
+        Date.now() - lastMove.at < 300
+      ) {
+        return;
+      }
+      lastCrossMoveRef.current = {
+        fromId: activeContainer.id,
+        toId: overContainer.id,
+        at: Date.now(),
+      };
 
       setLists((prev) => {
         const sourceList = prev.find((l) => l.id === activeContainer.id);

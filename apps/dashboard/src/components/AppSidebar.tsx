@@ -599,6 +599,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                         <button
                           type="button"
                           onClick={(e) => toggleWorkspace(ws.id, e)}
+                          aria-expanded={isWsExpanded}
+                          aria-label={`${isWsExpanded ? 'Collapse' : 'Expand'} workspace ${ws.name}`}
                           className="p-1 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                         >
                           {isWsExpanded ? (
@@ -658,6 +660,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                                     <button
                                       type="button"
                                       onClick={(e) => toggleProject(proj.id, e)}
+                                      aria-expanded={isProjExpanded}
+                                      aria-label={`${isProjExpanded ? 'Collapse' : 'Expand'} project ${proj.name}`}
                                       className="p-1 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                                     >
                                       {isProjExpanded ? (

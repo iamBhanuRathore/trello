@@ -8,7 +8,7 @@ import {
   organizationMembers,
   ssoConfigurations,
 } from '../../db/schema/index';
-import { issueTokenPair, httpError } from './service';
+import { issueTokenPair, httpError, permissionListFor } from './service';
 import type { RefreshContext } from './service';
 import { env } from '../../lib/env';
 
@@ -396,6 +396,7 @@ export async function authenticateWithWorkOSCode(
       twoFactorEnabled: user.twoFactorEnabled ?? false,
       lastLoginAt: new Date().toISOString(),
       createdAt: user.createdAt,
+      permissions: await permissionListFor(db, user.id, targetOrgId),
     },
     organization: org || { id: targetOrgId, slug: '' },
   };
