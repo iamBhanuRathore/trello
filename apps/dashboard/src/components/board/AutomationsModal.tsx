@@ -16,6 +16,7 @@ import { AsyncMemberSearchableSelect } from '../ui/AsyncMemberSelect';
 import { useDialogClose } from '../../hooks/useDialogClose';
 import { useAuthStore } from '../../store/authStore';
 import { permissionReason } from '../../hooks/usePermissions';
+import { QueryError } from '../common/QueryError';
 
 interface AutomationsModalProps {
   boardId: string;
@@ -67,7 +68,11 @@ export function AutomationsModal({
     },
   });
 
-  const { data: automations = [] } = useQuery({
+  const {
+    data: automations = [],
+    isError: automationsError,
+    refetch: refetchAutomations,
+  } = useQuery({
     queryKey: ['automations', boardId],
     queryFn: async () => (await api.get(`/boards/${boardId}/automations`)).data,
     enabled: isOpen,
@@ -218,6 +223,8 @@ export function AutomationsModal({
               onSave={handleCreate}
               onDelete={(id) => deleteMutation.mutate(id)}
               describeRule={ruleDescription}
+              automationsError={automationsError}
+              onRetryAutomations={() => void refetchAutomations()}
             />
           ) : (
             <ProjectDefaultsPanel
@@ -257,6 +264,8 @@ function BoardRulesPanel(props: {
   onSave: () => void;
   onDelete: (id: string) => void;
   describeRule: (auto: any) => string;
+  automationsError?: boolean;
+  onRetryAutomations?: () => void;
 }) {
   const {
     lists,
@@ -361,7 +370,12 @@ function BoardRulesPanel(props: {
           <span className="text-[11px] text-muted-foreground">{automations.length} active</span>
         </div>
 
-        {automations.length === 0 && !isAdding && (
+        {props.automationsError ? (
+          <QueryError
+            message="Couldn't load board automation rules."
+            onRetry={props.onRetryAutomations}
+          />
+        ) : automations.length === 0 && !isAdding ? (
           <div className="text-center py-12 text-muted-foreground border rounded-2xl border-dashed bg-card/20 space-y-2">
             <Zap className="w-8 h-8 text-muted-foreground/30 mx-auto" />
             <p className="text-xs font-medium">No automations configured yet.</p>
@@ -370,7 +384,7 @@ function BoardRulesPanel(props: {
               cards change lists.
             </p>
           </div>
-        )}
+        ) : null}
 
         {automations.map((auto: any) => (
           <div
@@ -433,7 +447,11 @@ function ProjectDefaultsPanel(props: {
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedRoleId, setSelectedRoleId] = useState('');
 
-  const { data: tree = [] } = useQuery({
+  const {
+    data: tree = [],
+    isError: treeError,
+    refetch: refetchTree,
+  } = useQuery({
     queryKey: ['workspaceTree'],
     queryFn: async () => (await api.get('/workspaces/tree')).data,
     staleTime: 30_000,
@@ -464,7 +482,12 @@ function ProjectDefaultsPanel(props: {
     if (!selectedProjectId && initialProjectId) setSelectedProjectId(initialProjectId);
   }, [selectedProjectId, initialProjectId]);
 
-  const { data: rules = [], isLoading: rulesLoading } = useQuery({
+  const {
+    data: rules = [],
+    isLoading: rulesLoading,
+    isError: rulesError,
+    refetch: refetchRules,
+  } = useQuery({
     queryKey: ['assignmentRules'],
     queryFn: async () => (await api.get('/components/assignment-rules')).data,
     staleTime: 30_000,
@@ -481,7 +504,11 @@ function ProjectDefaultsPanel(props: {
     return m;
   }, [projectRules]);
 
-  const { data: roles = [] } = useQuery({
+  const {
+    data: roles = [],
+    isError: rolesError,
+    refetch: refetchRoles,
+  } = useQuery({
     queryKey: ['teamRoles'],
     queryFn: async () => (await api.get('/roles')).data,
     staleTime: 5 * 60 * 1000,
@@ -570,18 +597,26 @@ function ProjectDefaultsPanel(props: {
               </span>
             )}
           </div>
-          <SearchableSelect
-            options={projectOptions}
-            value={selectedProjectId}
-            onChange={(v) => {
-              setSelectedProjectId(v);
-              setSelectedUserId('');
-              setSelectedRoleId('');
-            }}
-            placeholder={projects.length ? 'Select project...' : 'Loading projects...'}
-            searchPlaceholder="Search projects..."
-            emptyText="No matching projects"
-          />
+          {treeError ? (
+            <QueryError
+              compact
+              message="Couldn't load projects."
+              onRetry={() => void refetchTree()}
+            />
+          ) : (
+            <SearchableSelect
+              options={projectOptions}
+              value={selectedProjectId}
+              onChange={(v) => {
+                setSelectedProjectId(v);
+                setSelectedUserId('');
+                setSelectedRoleId('');
+              }}
+              placeholder={projects.length ? 'Select project...' : 'Loading projects...'}
+              searchPlaceholder="Search projects..."
+              emptyText="No matching projects"
+            />
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -634,6 +669,12 @@ function ProjectDefaultsPanel(props: {
                 Member search is unavailable for this session.
               </p>
             )
+          ) : rolesError ? (
+            <QueryError
+              compact
+              message="Couldn't load team roles."
+              onRetry={() => void refetchRoles()}
+            />
           ) : (
             <SearchableSelect
               options={roleOptions}
@@ -682,6 +723,11 @@ function ProjectDefaultsPanel(props: {
               />
             ))}
           </div>
+        ) : rulesError ? (
+          <QueryError
+            message="Couldn't load project defaults."
+            onRetry={() => void refetchRules()}
+          />
         ) : projectRules.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground border rounded-2xl border-dashed bg-card/20 space-y-2">
             <Briefcase className="w-8 h-8 text-muted-foreground/30 mx-auto" />

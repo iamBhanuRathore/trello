@@ -12,6 +12,7 @@ import { useDialogClose } from '../../../hooks/useDialogClose';
 import { usePermissions, permissionReason } from '../../../hooks/usePermissions';
 import { MemberSearchableSelect, ListSearchableSelect } from '../../ui/SearchableSelect';
 import { AsyncMemberSearchableSelect } from '../../ui/AsyncMemberSelect';
+import { QueryError } from '../../common/QueryError';
 
 export type CloneMode = 'clone' | 'subtask';
 
@@ -92,7 +93,11 @@ export function CloneCardDialog({
     setLabelIds((card.labels || []).map((l: any) => l.id));
   }, [open, card, isSubtask]);
 
-  const { data: boardLabels = [] } = useQuery({
+  const {
+    data: boardLabels = [],
+    isError: labelsError,
+    refetch: refetchLabels,
+  } = useQuery({
     queryKey: ['boardLabels', card?.boardId],
     queryFn: async () => (await api.get(`/boards/${card?.boardId}/labels`)).data,
     enabled: open && !!card?.boardId,
@@ -283,6 +288,14 @@ export function CloneCardDialog({
                 </select>
               </div>
             </div>
+
+            {labelsError && (
+              <QueryError
+                compact
+                message="Couldn't load labels."
+                onRetry={() => void refetchLabels()}
+              />
+            )}
 
             {boardLabels.length > 0 && (
               <div>

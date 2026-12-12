@@ -52,6 +52,10 @@ export function useOrgMemberSearch(orgId?: string, pageSize: number = MEMBER_PAG
     members,
     total,
     isLoading: query.isLoading,
+    // Surfaced so pickers render a retryable error instead of a fake
+    // "no members found" empty state when the search request failed.
+    isError: query.isError,
+    refetch: query.refetch,
     isFetching: query.isFetching,
     isFetchingNextPage: query.isFetchingNextPage,
     hasNextPage: query.hasNextPage,

@@ -82,6 +82,8 @@ export function ChatFeedComposer({
               query={mention.query}
               onSelect={mention.insert}
               onHover={(idx) => mention.setActiveIndex(idx)}
+              error={mention.membersError}
+              onRetry={mention.refetchMembers}
             />
           )}
 

@@ -16,6 +16,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import type { ChatMessage, PendingAttachment } from './types';
+import { QueryError } from '../../common/QueryError';
 
 interface TaskChatComposerProps {
   inputText: string;
@@ -36,6 +37,8 @@ interface TaskChatComposerProps {
   showMentionMenu: boolean;
   mentionQuery: string;
   filteredMembers: any[];
+  mentionError?: boolean;
+  onRetryMention?: () => void;
   selectedIndex: number;
   onInsertMention: (member: any) => void;
   onSetSelectedIndex: (idx: number) => void;
@@ -67,6 +70,8 @@ export function TaskChatComposer({
   showMentionMenu,
   mentionQuery,
   filteredMembers,
+  mentionError = false,
+  onRetryMention,
   selectedIndex,
   onInsertMention,
   onSetSelectedIndex,
@@ -93,7 +98,9 @@ export function TaskChatComposer({
           </div>
 
           <div className="max-h-48 overflow-y-auto p-1 divide-y divide-border/20">
-            {filteredMembers.length === 0 ? (
+            {mentionError ? (
+              <QueryError compact message="Couldn't load teammates." onRetry={onRetryMention} />
+            ) : filteredMembers.length === 0 ? (
               <div className="p-3 text-center text-xs text-muted-foreground italic">
                 No teammate found matching &ldquo;{mentionQuery}&rdquo;
               </div>

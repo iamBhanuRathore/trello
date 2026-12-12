@@ -28,6 +28,7 @@ import { chatService, type ChatChannel, type ChatChannelMember } from '../../lib
 import { orgService } from '../../lib/orgService';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { QueryError } from '../common/QueryError';
 import { useChatStore } from '../../store/chatStore';
 import { PresenceBadge } from './PresenceBadge';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -72,7 +73,11 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
   }, true);
 
   // Fetch full channel details (including members)
-  const { data: channelDetails } = useQuery({
+  const {
+    data: channelDetails,
+    isError: channelDetailsError,
+    refetch: refetchChannelDetails,
+  } = useQuery({
     queryKey: ['chat', 'channel-details', channel.id],
     queryFn: () => chatService.getChannelDetails(channel.id),
   });
@@ -93,7 +98,12 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
 
   // If DM, fetch shared / mutual channels
   const otherUserId = channel.otherUser?.id;
-  const { data: sharedChannelsData, isLoading: isSharedLoading } = useQuery({
+  const {
+    data: sharedChannelsData,
+    isLoading: isSharedLoading,
+    isError: sharedChannelsError,
+    refetch: refetchSharedChannels,
+  } = useQuery({
     queryKey: ['chat', 'shared-channels', otherUserId],
     queryFn: () =>
       otherUserId ? chatService.getSharedChannels(otherUserId) : { count: 0, channels: [] },
@@ -101,7 +111,11 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
   });
 
   // Fetch workspace org members for adding new members
-  const { data: orgMembers = [] } = useQuery({
+  const {
+    data: orgMembers = [],
+    isError: orgMembersError,
+    refetch: refetchOrgMembers,
+  } = useQuery({
     queryKey: ['org', 'members', user?.organizationId],
     queryFn: () => (user?.organizationId ? orgService.getMembers(user.organizationId) : []),
     enabled: isAddMemberOpen && !!user?.organizationId,
@@ -185,7 +199,11 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
   const linkedProject = channelDetails?.project || channel.project || null;
 
   // Org projects for the link picker (flattened workspaces tree)
-  const { data: projectOptions = [] } = useQuery({
+  const {
+    data: projectOptions = [],
+    isError: projectsError,
+    refetch: refetchProjects,
+  } = useQuery({
     queryKey: ['chat', 'project-options', user?.organizationId],
     queryFn: async () => {
       const res = await api.get('/workspaces/tree');
@@ -389,6 +407,12 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
                   <div className="flex items-center justify-center py-4 text-muted-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
                   </div>
+                ) : sharedChannelsError ? (
+                  <QueryError
+                    compact
+                    message="Couldn't load mutual groups."
+                    onRetry={() => void refetchSharedChannels()}
+                  />
                 ) : !sharedChannelsData || sharedChannelsData.channels.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2 text-center">
                     No other mutual group channels yet.
@@ -566,7 +590,13 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
                       />
                     </div>
                     <div className="max-h-48 overflow-y-auto border-t border-border/60">
-                      {filteredProjects.length === 0 ? (
+                      {projectsError ? (
+                        <QueryError
+                          compact
+                          message="Couldn't load projects."
+                          onRetry={() => void refetchProjects()}
+                        />
+                      ) : filteredProjects.length === 0 ? (
                         <p className="text-[11px] text-muted-foreground text-center py-4">
                           No projects found
                           {projectSearch ? ` matching "${projectSearch}"` : ' in this organization'}
@@ -638,155 +668,163 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
 
                 {/* Members List */}
                 <div className="space-y-1 max-h-72 overflow-y-auto pr-0.5">
-                  {filteredMembers.map((member) => {
-                    const mPresence = presenceMap[member.userId];
-                    const isTargetOwner = member.role === 'owner';
-                    const isTargetAdmin = member.role === 'admin';
-                    const isSelf = member.userId === user?.id;
+                  {channelDetailsError ? (
+                    <QueryError
+                      compact
+                      message="Couldn't load members."
+                      onRetry={() => void refetchChannelDetails()}
+                    />
+                  ) : (
+                    filteredMembers.map((member) => {
+                      const mPresence = presenceMap[member.userId];
+                      const isTargetOwner = member.role === 'owner';
+                      const isTargetAdmin = member.role === 'admin';
+                      const isSelf = member.userId === user?.id;
 
-                    return (
-                      <div
-                        key={member.userId}
-                        className="relative flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors group"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="relative shrink-0">
-                            {member.avatarUrl ? (
-                              <img
-                                src={member.avatarUrl}
-                                alt=""
-                                className="w-7 h-7 rounded-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
-                                {getInitials(member.name)}
+                      return (
+                        <div
+                          key={member.userId}
+                          className="relative flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="relative shrink-0">
+                              {member.avatarUrl ? (
+                                <img
+                                  src={member.avatarUrl}
+                                  alt=""
+                                  className="w-7 h-7 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                                  {getInitials(member.name)}
+                                </div>
+                              )}
+                              <span className="absolute -bottom-0.5 -right-0.5">
+                                <PresenceBadge status={mPresence?.status || 'offline'} size="sm" />
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-foreground truncate">
+                                {member.name}{' '}
+                                {isSelf && (
+                                  <span className="text-muted-foreground font-normal">(You)</span>
+                                )}
+                              </p>
+                              <div className="flex items-center gap-1.5">
+                                {isTargetOwner && (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                    <Crown className="w-2.5 h-2.5" />
+                                    Owner
+                                  </span>
+                                )}
+                                {isTargetAdmin && !isTargetOwner && (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                                    <Shield className="w-2.5 h-2.5" />
+                                    Admin
+                                  </span>
+                                )}
+                                {!isTargetAdmin && !isTargetOwner && (
+                                  <span className="text-[10px] text-muted-foreground">Member</span>
+                                )}
                               </div>
-                            )}
-                            <span className="absolute -bottom-0.5 -right-0.5">
-                              <PresenceBadge status={mPresence?.status || 'offline'} size="sm" />
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-foreground truncate">
-                              {member.name}{' '}
-                              {isSelf && (
-                                <span className="text-muted-foreground font-normal">(You)</span>
-                              )}
-                            </p>
-                            <div className="flex items-center gap-1.5">
-                              {isTargetOwner && (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                                  <Crown className="w-2.5 h-2.5" />
-                                  Owner
-                                </span>
-                              )}
-                              {isTargetAdmin && !isTargetOwner && (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-                                  <Shield className="w-2.5 h-2.5" />
-                                  Admin
-                                </span>
-                              )}
-                              {!isTargetAdmin && !isTargetOwner && (
-                                <span className="text-[10px] text-muted-foreground">Member</span>
-                              )}
                             </div>
                           </div>
-                        </div>
 
-                        {/* Member Governance Action Menu */}
-                        {isAdmin && !isSelf && (
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setOpenMemberMenuId(
-                                  openMemberMenuId === member.userId ? null : member.userId
-                                )
-                              }
-                              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
-                            >
-                              <MoreVertical className="w-3.5 h-3.5" />
-                            </button>
+                          {/* Member Governance Action Menu */}
+                          {isAdmin && !isSelf && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenMemberMenuId(
+                                    openMemberMenuId === member.userId ? null : member.userId
+                                  )
+                                }
+                                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+                              >
+                                <MoreVertical className="w-3.5 h-3.5" />
+                              </button>
 
-                            {openMemberMenuId === member.userId && (
-                              <div className="absolute right-0 top-6 w-44 rounded-xl bg-card border border-border shadow-xl p-1 z-30 space-y-0.5 animate-in fade-in">
-                                {/* If Owner: can promote/demote and transfer ownership */}
-                                {isOwner && (
-                                  <>
-                                    {!isTargetAdmin && (
+                              {openMemberMenuId === member.userId && (
+                                <div className="absolute right-0 top-6 w-44 rounded-xl bg-card border border-border shadow-xl p-1 z-30 space-y-0.5 animate-in fade-in">
+                                  {/* If Owner: can promote/demote and transfer ownership */}
+                                  {isOwner && (
+                                    <>
+                                      {!isTargetAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateRoleMutation.mutate({
+                                              targetUserId: member.userId,
+                                              role: 'admin',
+                                            })
+                                          }
+                                          className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-foreground hover:bg-muted rounded-lg text-left cursor-pointer"
+                                        >
+                                          <Shield className="w-3.5 h-3.5 text-indigo-500" />
+                                          Make Channel Admin
+                                        </button>
+                                      )}
+                                      {isTargetAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateRoleMutation.mutate({
+                                              targetUserId: member.userId,
+                                              role: 'member',
+                                            })
+                                          }
+                                          className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-foreground hover:bg-muted rounded-lg text-left cursor-pointer"
+                                        >
+                                          <ShieldAlert className="w-3.5 h-3.5 text-muted-foreground" />
+                                          Demote to Member
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          updateRoleMutation.mutate({
-                                            targetUserId: member.userId,
-                                            role: 'admin',
-                                          })
-                                        }
-                                        className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-foreground hover:bg-muted rounded-lg text-left cursor-pointer"
+                                        onClick={() => {
+                                          if (
+                                            confirm(
+                                              `Transfer full ownership of "${channel.name}" to ${member.name}?`
+                                            )
+                                          ) {
+                                            updateRoleMutation.mutate({
+                                              targetUserId: member.userId,
+                                              role: 'owner',
+                                            });
+                                          }
+                                        }}
+                                        className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg text-left cursor-pointer"
                                       >
-                                        <Shield className="w-3.5 h-3.5 text-indigo-500" />
-                                        Make Channel Admin
+                                        <Crown className="w-3.5 h-3.5" />
+                                        Transfer Ownership
                                       </button>
-                                    )}
-                                    {isTargetAdmin && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          updateRoleMutation.mutate({
-                                            targetUserId: member.userId,
-                                            role: 'member',
-                                          })
-                                        }
-                                        className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-foreground hover:bg-muted rounded-lg text-left cursor-pointer"
-                                      >
-                                        <ShieldAlert className="w-3.5 h-3.5 text-muted-foreground" />
-                                        Demote to Member
-                                      </button>
-                                    )}
+                                    </>
+                                  )}
+
+                                  {/* Remove from channel (Owner can remove anyone; Admin can remove regular members) */}
+                                  {(isOwner || (isAdmin && !isTargetAdmin && !isTargetOwner)) && (
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        if (
-                                          confirm(
-                                            `Transfer full ownership of "${channel.name}" to ${member.name}?`
-                                          )
-                                        ) {
-                                          updateRoleMutation.mutate({
-                                            targetUserId: member.userId,
-                                            role: 'owner',
-                                          });
+                                        if (confirm(`Remove ${member.name} from this channel?`)) {
+                                          removeMemberMutation.mutate(member.userId);
                                         }
                                       }}
-                                      className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg text-left cursor-pointer"
+                                      className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-lg text-left cursor-pointer"
                                     >
-                                      <Crown className="w-3.5 h-3.5" />
-                                      Transfer Ownership
+                                      <UserMinus className="w-3.5 h-3.5" />
+                                      Remove from Channel
                                     </button>
-                                  </>
-                                )}
-
-                                {/* Remove from channel (Owner can remove anyone; Admin can remove regular members) */}
-                                {(isOwner || (isAdmin && !isTargetAdmin && !isTargetOwner)) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (confirm(`Remove ${member.name} from this channel?`)) {
-                                        removeMemberMutation.mutate(member.userId);
-                                      }
-                                    }}
-                                    className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-lg text-left cursor-pointer"
-                                  >
-                                    <UserMinus className="w-3.5 h-3.5" />
-                                    Remove from Channel
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
@@ -873,7 +911,13 @@ export const ChatDetailsPane: React.FC<ChatDetailsPaneProps> = ({ channel, onClo
 
                     {/* Candidates List */}
                     <div className="max-h-72 overflow-y-auto rounded-xl border border-border divide-y divide-border/60 bg-muted/10">
-                      {filteredCandidates.length === 0 ? (
+                      {orgMembersError ? (
+                        <QueryError
+                          compact
+                          message="Couldn't load teammates."
+                          onRetry={() => void refetchOrgMembers()}
+                        />
+                      ) : filteredCandidates.length === 0 ? (
                         <div className="p-5 text-center text-xs text-muted-foreground">
                           {candidateSearch
                             ? `No teammates found matching "${candidateSearch}"`

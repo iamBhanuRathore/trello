@@ -152,7 +152,11 @@ export function TaskChatPane({
   }, [comments.length, systemActivities.length]);
 
   // Mention query
-  const { data: members = [] } = useQuery({
+  const {
+    data: members = [],
+    isError: mentionError,
+    refetch: refetchMentionMembers,
+  } = useQuery({
     queryKey: ['org-members-chat-mention', orgId, mentionQuery],
     queryFn: () => (orgId ? orgService.getMembers(orgId, { search: mentionQuery, limit: 8 }) : []),
     enabled: !!orgId && showMentionMenu,
@@ -692,6 +696,8 @@ export function TaskChatPane({
         showMentionMenu={showMentionMenu}
         mentionQuery={mentionQuery}
         filteredMembers={filteredMembers}
+        mentionError={mentionError}
+        onRetryMention={() => void refetchMentionMembers()}
         selectedIndex={selectedIndex}
         onInsertMention={insertMention}
         onSetSelectedIndex={setSelectedIndex}

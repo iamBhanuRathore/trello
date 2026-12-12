@@ -11,6 +11,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { PresenceBadge } from './PresenceBadge';
 import { useDialogClose } from '../../hooks/useDialogClose';
+import { QueryError } from '../common/QueryError';
 import { getInitials } from '../../utils/avatar';
 
 interface NewDirectMessageModalProps {
@@ -34,7 +35,12 @@ export const NewDirectMessageModal: React.FC<NewDirectMessageModalProps> = ({
   const [search, setSearch] = useState('');
 
   // Fetch org members
-  const { data: members = [], isLoading: isMembersLoading } = useQuery({
+  const {
+    data: members = [],
+    isLoading: isMembersLoading,
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['org', 'members', user?.organizationId],
     queryFn: () => (user?.organizationId ? orgService.getMembers(user.organizationId) : []),
     enabled: isOpen && !!user?.organizationId,
@@ -154,7 +160,11 @@ export const NewDirectMessageModal: React.FC<NewDirectMessageModalProps> = ({
             </div>
           )}
 
-          {!isMembersLoading && filteredMembers.length === 0 && (
+          {!isMembersLoading && membersError && (
+            <QueryError message="Couldn't load teammates." onRetry={() => void refetchMembers()} />
+          )}
+
+          {!isMembersLoading && !membersError && filteredMembers.length === 0 && (
             <div className="p-8 text-center text-xs text-muted-foreground">
               No teammates found matching "{search}"
             </div>

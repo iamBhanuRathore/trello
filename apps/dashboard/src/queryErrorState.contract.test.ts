@@ -20,14 +20,14 @@ import { join } from 'node:path';
  *   - the integrations page dropping every provider's Connected badge and
  *     inviting a re-authorize of integrations that are still connected.
  *
- * ## Why the allowlist is here and not hidden
+ * ## The allowlist is empty (and stays that way)
  *
- * Fourteen surfaces were still unmigrated when this guard landed. Deleting them
- * would mean either silently excluding them (the debt grows invisibly) or
- * mechanically inserting an error branch into layouts that each need their own
- * placement. So they are listed by name: the guard blocks the class from
- * growing, and the list is the work queue. An entry must be removed in the same
- * commit that adds `isError` handling to that file.
+ * Fourteen surfaces were unmigrated when this guard landed; they were listed
+ * by name as a work queue so the debt could not grow invisibly, each entry
+ * removed in the same commit that added its `isError` handling. The last one
+ * landed 2026-12-13, so `PENDING` is empty: any new `data: x = []` query must
+ * handle `isError` in the same commit or this guard fails. Do not re-add
+ * entries without a migration date and owner.
  *
  * Coarse by design — it asks whether the file handles `isError` *anywhere*, not
  * whether every query in it is covered. File-level granularity is what can be
@@ -38,24 +38,10 @@ const SRC = join(import.meta.dir, '..');
 
 /**
  * Still to migrate: has an empty-array fallback but no `isError` anywhere.
- * Each line is a promise, not an exemption.
+ * Empty since 2026-12-13 — see the header. Each entry was a promise, not an
+ * exemption.
  */
-const PENDING = new Set([
-  'src/components/board/AutomationsModal.tsx',
-  'src/components/board/clone/CloneCardDialog.tsx',
-  'src/components/board/CreateTaskFromMessageModal.tsx',
-  'src/components/board/CreateTaskModal.tsx',
-  'src/components/board/LabelPicker.tsx',
-  'src/components/board/MentionCommentBox.tsx',
-  'src/components/board/TaskChatPane.tsx',
-  'src/components/chat/ChatDetailsPane.tsx',
-  'src/components/chat/ChatFeed.tsx',
-  'src/components/chat/MentionAutocomplete.tsx',
-  'src/components/chat/NewChannelModal.tsx',
-  'src/components/chat/NewDirectMessageModal.tsx',
-  'src/components/ui/AsyncMemberSelect.tsx',
-  'src/pages/Integrations.tsx',
-]);
+const PENDING = new Set<string>([]);
 
 async function* walk(dir: string): AsyncGenerator<string> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

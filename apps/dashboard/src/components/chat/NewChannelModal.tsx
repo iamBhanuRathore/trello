@@ -11,6 +11,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { PresenceBadge } from './PresenceBadge';
 import { useDialogClose } from '../../hooks/useDialogClose';
+import { QueryError } from '../common/QueryError';
 import { getInitials } from '../../utils/avatar';
 
 interface NewChannelModalProps {
@@ -38,7 +39,11 @@ export const NewChannelModal: React.FC<NewChannelModalProps> = ({ isOpen, onClos
   const [memberSearch, setMemberSearch] = useState('');
 
   // Fetch org members for selection
-  const { data: members = [] } = useQuery({
+  const {
+    data: members = [],
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['org', 'members', user?.organizationId],
     queryFn: () => (user?.organizationId ? orgService.getMembers(user.organizationId) : []),
     enabled: isOpen && !!user?.organizationId,
@@ -407,7 +412,13 @@ export const NewChannelModal: React.FC<NewChannelModalProps> = ({ isOpen, onClos
 
             {/* Teammates List */}
             <div className="flex-1 min-h-[300px] max-h-[380px] overflow-y-auto rounded-xl border border-border divide-y divide-border/60 bg-muted/10">
-              {filteredMembers.length === 0 ? (
+              {membersError ? (
+                <QueryError
+                  className="h-full min-h-[200px]"
+                  message="Couldn't load teammates."
+                  onRetry={() => void refetchMembers()}
+                />
+              ) : filteredMembers.length === 0 ? (
                 <div className="h-full min-h-[200px] flex flex-col items-center justify-center p-6 text-center text-xs text-muted-foreground">
                   <Users className="w-8 h-8 text-muted-foreground/40 mb-2" />
                   {memberSearch ? (

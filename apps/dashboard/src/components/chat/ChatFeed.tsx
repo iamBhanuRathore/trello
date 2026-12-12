@@ -17,6 +17,7 @@ import { TimezoneComposerBanner } from './TimezoneComposerBanner';
 import { TaskMentionPickerModal } from './TaskMentionPickerModal';
 import { MessageTranslateModal, MessageForwardModal, MessageSeenPopover } from './MessageExtras';
 import { ChatFeedHeader, PinnedMessageBanner, SelectModeToolbar, ChatFeedComposer } from './feed';
+import { QueryError } from '../common/QueryError';
 
 interface ChatFeedProps {
   channel: ChatChannel;
@@ -145,7 +146,12 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({ channel, canModerate = false
   });
 
   // Fetch messages query
-  const { data: messages = [], isLoading: isMessagesLoading } = useQuery({
+  const {
+    data: messages = [],
+    isLoading: isMessagesLoading,
+    isError: messagesError,
+    refetch: refetchMessages,
+  } = useQuery({
     queryKey: ['chat', 'messages', channel.id],
     queryFn: () => chatService.listMessages(channel.id, undefined, 50),
     refetchInterval: wsConnected ? false : 10000,
@@ -779,6 +785,12 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({ channel, canModerate = false
           <div className="flex items-center justify-center h-48 text-muted-foreground">
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
+        ) : messagesError && messages.length === 0 ? (
+          <QueryError
+            className="h-64"
+            message="Couldn't load messages."
+            onRetry={() => void refetchMessages()}
+          />
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">

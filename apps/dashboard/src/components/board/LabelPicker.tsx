@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { usePermissions, permissionReason } from '../../hooks/usePermissions';
 import { toast } from 'sonner';
+import { QueryError } from '../common/QueryError';
 
 export interface BoardLabel {
   id: string;
@@ -58,7 +59,12 @@ export function LabelPicker({ boardId, cardId, cardLabelIds, onClose }: LabelPic
     };
   }, [onClose]);
 
-  const { data: boardLabels = [], isLoading } = useQuery<BoardLabel[]>({
+  const {
+    data: boardLabels = [],
+    isLoading,
+    isError: labelsError,
+    refetch: refetchLabels,
+  } = useQuery<BoardLabel[]>({
     queryKey: ['boardLabels', boardId],
     queryFn: async () => (await api.get(`/boards/${boardId}/labels`)).data,
     enabled: !!boardId,
@@ -145,6 +151,8 @@ export function LabelPicker({ boardId, cardId, cardLabelIds, onClose }: LabelPic
       <div className="max-h-56 overflow-y-auto p-2 space-y-1">
         {isLoading ? (
           <p className="p-4 text-center text-xs text-muted-foreground">Loading labels...</p>
+        ) : labelsError ? (
+          <QueryError message="Couldn't load labels." onRetry={() => void refetchLabels()} />
         ) : filteredLabels.length === 0 ? (
           <div className="p-4 text-center space-y-1">
             <p className="text-xs font-medium text-foreground">No labels found</p>

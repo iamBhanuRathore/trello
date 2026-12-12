@@ -5,6 +5,7 @@ import { orgService } from '../../lib/orgService';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { PresenceBadge } from './PresenceBadge';
+import { QueryError } from '../common/QueryError';
 
 type PresenceStatus = 'available' | 'busy' | 'away' | 'leave' | 'offline';
 import { getInitials } from '../../utils/avatar';
@@ -50,7 +51,11 @@ export function useMentionAutocomplete({
   const [startIndex, setStartIndex] = useState(-1);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const { data: members = [] } = useQuery({
+  const {
+    data: members = [],
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['org', 'members', 'mention', user?.organizationId, query],
     queryFn: () =>
       user?.organizationId
@@ -149,6 +154,10 @@ export function useMentionAutocomplete({
     open,
     query,
     members: filteredMembers,
+    // Surfaced so the popup renders a retryable error instead of "no teammate
+    // found" when the member search itself failed.
+    membersError,
+    refetchMembers,
     activeIndex,
     setActiveIndex,
     detect,
@@ -164,7 +173,9 @@ export const MentionAutocompletePopup: React.FC<{
   query: string;
   onSelect: (m: MentionMember) => void;
   onHover: (idx: number) => void;
-}> = ({ members, activeIndex, query, onSelect, onHover }) => {
+  error?: boolean;
+  onRetry?: () => void;
+}> = ({ members, activeIndex, query, onSelect, onHover, error = false, onRetry }) => {
   const presenceMap = useChatStore((s) => s.presenceMap);
   return (
     <div className="absolute z-50 bottom-full mb-2 left-3 right-3 rounded-xl border border-border bg-popover/95 backdrop-blur-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
@@ -175,7 +186,13 @@ export const MentionAutocompletePopup: React.FC<{
         <span className="text-[10px] text-muted-foreground/70">{members.length} found</span>
       </div>
       <div className="max-h-48 overflow-y-auto p-1 divide-y divide-border/20">
-        {members.length === 0 ? (
+        {error ? (
+          <QueryError
+            compact
+            message="Couldn't load teammates."
+            onRetry={onRetry ? () => void onRetry() : undefined}
+          />
+        ) : members.length === 0 ? (
           <div className="p-3 text-center text-xs text-muted-foreground italic">
             No teammate found matching &ldquo;{query}&rdquo;
           </div>

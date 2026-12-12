@@ -66,11 +66,15 @@ test.describe('board column virtualization', () => {
     // Explicit positions keep ordering deterministic while still allowing the
     // creates to run in parallel — server-side position allocation would race
     // and the 30s beforeAll budget can't absorb 35 sequential round trips.
+    // Per-request timeout: 35 parallel creates queue on the API's connection
+    // pool against a remote-backed dev DB and can exceed the 15s default
+    // request timeout while still completing normally.
     const created = await Promise.all(
       Array.from({ length: CARD_COUNT }, (_, idx) =>
         request.post(`${API_URL}/cards`, {
           headers,
           data: { listId: list.id, title: cardTitle(idx + 1), position: (idx + 1) * 65536 },
+          timeout: 60_000,
         })
       )
     );
@@ -91,12 +95,17 @@ test.describe('board column virtualization', () => {
   test('windows long columns, renders the tail on scroll, and keeps rows sized', async ({
     page,
   }) => {
+    // Budget accommodation for remote-backed dev DBs (same rationale as the
+    // drag test below): login + board-full load can exceed the default 30s
+    // test timeout and the 20s first-paint expect without anything being
+    // wrong. Assertions are unchanged.
+    test.setTimeout(120_000);
     await loginAs(page, 'owner');
     await page.goto(`/b/${boardId}`);
     await expect(page).toHaveURL(/\/b\//, { timeout: 20000 });
 
     // First card is in view without scrolling.
-    await expect(page.getByText(cardTitle(1)).first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(cardTitle(1)).first()).toBeVisible({ timeout: 45_000 });
 
     // Windowing is active and the DOM is far smaller than the card count.
     const mounted = await mountedCardCount(page);
@@ -181,6 +190,8 @@ test.describe('board column virtualization', () => {
             title: `E2E drag card ${STAMP} ${idx + 1}`,
             position: (idx + 1) * 65536,
           },
+          // Same pool-queueing accommodation as the beforeAll seed above.
+          timeout: 60_000,
         })
       )
     );

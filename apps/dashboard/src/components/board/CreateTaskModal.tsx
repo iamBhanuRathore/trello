@@ -12,6 +12,7 @@ import { MemberSearchableSelect, ListSearchableSelect } from '../ui/SearchableSe
 import { AsyncMemberSearchableSelect, AsyncMemberChipPicker } from '../ui/AsyncMemberSelect';
 import { usePermissions, permissionReason } from '../../hooks/usePermissions';
 import { useDialogClose } from '../../hooks/useDialogClose';
+import { QueryError } from '../common/QueryError';
 
 export interface CreateTaskInitialData {
   listId?: string;
@@ -147,7 +148,11 @@ export function CreateTaskModal({
   const canCreateTask = permsLoading ? false : can('card.create');
 
   // Board tags for the Labels section.
-  const { data: boardLabels = [] } = useQuery({
+  const {
+    data: boardLabels = [],
+    isError: labelsError,
+    refetch: refetchLabels,
+  } = useQuery({
     queryKey: ['boardLabels', boardId],
     queryFn: async () => (await api.get(`/boards/${boardId}/labels`)).data,
     enabled: isOpen && !!boardId,
@@ -444,7 +449,13 @@ export function CreateTaskModal({
                 <Label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5 text-muted-foreground" /> Labels
                 </Label>
-                {boardLabels.length > 0 ? (
+                {labelsError ? (
+                  <QueryError
+                    compact
+                    message="Couldn't load labels."
+                    onRetry={() => void refetchLabels()}
+                  />
+                ) : boardLabels.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {boardLabels.map((lbl: any) => {
                       const selected = labelIds.includes(lbl.id);

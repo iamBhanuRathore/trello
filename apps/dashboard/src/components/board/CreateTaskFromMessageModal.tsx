@@ -18,6 +18,7 @@ import { api } from '../../lib/api';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@boardly/ui/select';
 import { orgService } from '../../lib/orgService';
 import { useAuthStore } from '../../store/authStore';
+import { QueryError } from '../common/QueryError';
 import { useDialogClose } from '../../hooks/useDialogClose';
 import type { ChatMessage } from './TaskChatPane';
 
@@ -55,14 +56,22 @@ export function CreateTaskFromMessageModal({
   const [isUrgent, setIsUrgent] = useState(false);
 
   // Fetch board lists
-  const { data: lists = [] } = useQuery<Array<{ id: string; name: string; position: number }>>({
+  const {
+    data: lists = [],
+    isError: listsError,
+    refetch: refetchLists,
+  } = useQuery<Array<{ id: string; name: string; position: number }>>({
     queryKey: ['lists', boardId],
     queryFn: async () => (await api.get(`/lists?boardId=${boardId}`)).data,
     enabled: !!boardId && isOpen,
   });
 
   // Fetch organization members for assignee selector
-  const { data: members = [] } = useQuery({
+  const {
+    data: members = [],
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['org-members-task-modal', orgId],
     queryFn: () => (orgId ? orgService.getMembers(orgId, { limit: 50 }) : []),
     enabled: !!orgId && isOpen,
@@ -230,22 +239,31 @@ export function CreateTaskFromMessageModal({
               <span>Assignee:</span>
             </div>
             <div className="flex-1 min-w-0 flex items-center gap-2">
-              <Select value={assigneeId} onValueChange={setAssigneeId}>
-                <SelectTrigger className="w-full border-border/70 bg-muted/30 hover:bg-muted/60">
-                  <SelectValue placeholder="Unassigned" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">Unassigned</SelectItem>
-                  {members.map((m: any) => {
-                    const uid = m.userId || m.id;
-                    return (
-                      <SelectItem key={uid} value={uid}>
-                        {m.name || m.email} {m.userId === user?.id ? '(You)' : ''}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+              {membersError ? (
+                <QueryError
+                  compact
+                  className="flex-1"
+                  message="Couldn't load members."
+                  onRetry={() => void refetchMembers()}
+                />
+              ) : (
+                <Select value={assigneeId} onValueChange={setAssigneeId}>
+                  <SelectTrigger className="w-full border-border/70 bg-muted/30 hover:bg-muted/60">
+                    <SelectValue placeholder="Unassigned" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Unassigned</SelectItem>
+                    {members.map((m: any) => {
+                      const uid = m.userId || m.id;
+                      return (
+                        <SelectItem key={uid} value={uid}>
+                          {m.name || m.email} {m.userId === user?.id ? '(You)' : ''}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           </div>
 
@@ -272,18 +290,26 @@ export function CreateTaskFromMessageModal({
               <span>List:</span>
             </div>
             <div className="flex-1 min-w-0">
-              <Select value={targetListId} onValueChange={setTargetListId}>
-                <SelectTrigger className="w-full border-border/70 bg-muted/30 hover:bg-muted/60">
-                  <SelectValue placeholder="Select list" />
-                </SelectTrigger>
-                <SelectContent>
-                  {lists.map((l) => (
-                    <SelectItem key={l.id} value={l.id}>
-                      {l.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {listsError ? (
+                <QueryError
+                  compact
+                  message="Couldn't load lists."
+                  onRetry={() => void refetchLists()}
+                />
+              ) : (
+                <Select value={targetListId} onValueChange={setTargetListId}>
+                  <SelectTrigger className="w-full border-border/70 bg-muted/30 hover:bg-muted/60">
+                    <SelectValue placeholder="Select list" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {lists.map((l) => (
+                      <SelectItem key={l.id} value={l.id}>
+                        {l.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           </div>
 

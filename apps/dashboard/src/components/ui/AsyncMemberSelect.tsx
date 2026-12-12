@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { User as UserIcon, Check, Search } from 'lucide-react';
 import { SearchableSelect, type SelectOption } from '@boardly/ui/searchable-select';
 import { useOrgMemberSearch } from '../../hooks/useOrgMemberSearch';
+import { QueryError } from '../common/QueryError';
 import { orgService, type OrgMember } from '../../lib/orgService';
 
 type DirectoryMember = Partial<Pick<OrgMember, 'id' | 'userId' | 'name' | 'email' | 'role'>> & {
@@ -49,8 +50,17 @@ export function AsyncMemberSearchableSelect({
   /** Ids that must always resolve (e.g. the current selection) — one cached lookup. */
   pinnedIds?: string[];
 }) {
-  const { setSearch, members, total, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useOrgMemberSearch(orgId);
+  const {
+    setSearch,
+    members,
+    total,
+    isLoading,
+    isError: searchError,
+    refetch: refetchSearch,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useOrgMemberSearch(orgId);
 
   // Pinned lookup: the current selection always resolves a label even when it
   // lives outside the loaded pages (single cached request, same as MemberPicker).
@@ -132,8 +142,15 @@ export function AsyncMemberSearchableSelect({
       onReachEnd={() => {
         if (hasNextPage) fetchNextPage();
       }}
+      emptyText={searchError ? "Couldn't load members" : undefined}
       footer={
-        total > options.length ? (
+        searchError ? (
+          <QueryError
+            compact
+            message="Couldn't load members."
+            onRetry={() => void refetchSearch()}
+          />
+        ) : total > options.length ? (
           <div className="py-1.5 px-3 text-center text-[10px] text-muted-foreground border-t border-border/50">
             Showing {options.length} of {total.toLocaleString()} — keep typing to narrow
           </div>
@@ -164,6 +181,8 @@ export function AsyncMemberChipPicker({
     members,
     total,
     isLoading,
+    isError: searchError,
+    refetch: refetchSearch,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -214,6 +233,13 @@ export function AsyncMemberChipPicker({
       >
         {isLoading && visible.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">Searching…</p>
+        ) : searchError && visible.length === 0 ? (
+          <QueryError
+            compact
+            className="w-full"
+            message="Couldn't load members."
+            onRetry={() => void refetchSearch()}
+          />
         ) : visible.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">{emptyText}</p>
         ) : (

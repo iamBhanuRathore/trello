@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Input } from '@boardly/ui/input';
 import { toast } from 'sonner';
+import { QueryError } from '../components/common/QueryError';
 
 type IntegrationProvider = 'slack' | 'github' | 'google_drive';
 
@@ -62,7 +63,12 @@ export const Integrations: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   const queryClient = useQueryClient();
   const [connectingId, setConnectingId] = useState<IntegrationProvider | null>(null);
 
-  const { data: integrations, isLoading } = useQuery({
+  const {
+    data: integrations,
+    isLoading,
+    isError: integrationsError,
+    refetch: refetchIntegrations,
+  } = useQuery({
     queryKey: ['integrations'],
     queryFn: async () => {
       const res = await api.get<Integration[]>('/integrations');
@@ -141,6 +147,11 @@ export const Integrations: React.FC<{ embedded?: boolean }> = ({ embedded = fals
             </div>
           ))}
         </div>
+      ) : integrationsError ? (
+        <QueryError
+          message="Couldn't load integrations. Connected providers are not shown while this fails."
+          onRetry={() => void refetchIntegrations()}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {PROVIDERS.map((provider) => {
@@ -218,7 +229,11 @@ const GitHubReposPanel: React.FC = () => {
   const [repo, setRepo] = useState('');
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
 
-  const { data: repos = [] } = useQuery({
+  const {
+    data: repos = [],
+    isError: reposError,
+    refetch: refetchRepos,
+  } = useQuery({
     queryKey: ['git', 'repos'],
     queryFn: () => gitService.listRepos(),
   });
@@ -325,6 +340,14 @@ const GitHubReposPanel: React.FC = () => {
               · Content type application/json · events: push + pull requests + reviews.
             </p>
           </div>
+        )}
+
+        {reposError && (
+          <QueryError
+            compact
+            message="Couldn't load repositories."
+            onRetry={() => void refetchRepos()}
+          />
         )}
 
         {repos.length > 0 && (

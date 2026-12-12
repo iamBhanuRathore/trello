@@ -14,6 +14,7 @@ import { useAuthStore } from '../../store/authStore';
 import { Kbd } from '../ui/Kbd';
 import { formatShortcut } from '../../lib/platform';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { QueryError } from '../common/QueryError';
 
 interface MentionCommentBoxProps {
   onSubmit: (body: string, mentionedUserIds: string[]) => Promise<void> | void;
@@ -57,7 +58,12 @@ export function MentionCommentBox({
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Query members with search
-  const { data: members = [], isLoading: isLoadingMembers } = useQuery({
+  const {
+    data: members = [],
+    isLoading: isLoadingMembers,
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['org-members-mention', orgId, mentionQuery],
     queryFn: () => (orgId ? orgService.getMembers(orgId, { search: mentionQuery, limit: 10 }) : []),
     enabled: !!orgId && showMentionMenu,
@@ -270,6 +276,12 @@ export function MentionCommentBox({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Searching team...</span>
               </div>
+            ) : membersError ? (
+              <QueryError
+                compact
+                message="Couldn't load teammates."
+                onRetry={() => void refetchMembers()}
+              />
             ) : filteredMembers.length === 0 ? (
               <div className="p-3 text-center text-xs text-muted-foreground italic">
                 No teammate matching &ldquo;{mentionQuery}&rdquo;
