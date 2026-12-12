@@ -77,6 +77,8 @@ export const KanbanCardView = memo(function KanbanCardView({
 
   const isDueOverdue = card.dueDate ? isPast(new Date(card.dueDate)) : false;
   const primaryAssignee = card.assignee || card.assignees?.[0];
+  const hasLabels = (card.labels?.length ?? 0) > 0;
+  const hasPriorityOrStage = Boolean(card.priority || card.stage);
   const hasChecklists = (card.checklistTotal ?? 0) > 0;
   const isChecklistComplete = hasChecklists && card.checklistDone === card.checklistTotal;
 
@@ -100,53 +102,53 @@ export const KanbanCardView = memo(function KanbanCardView({
           }
         }}
       >
-        <CardContent className="p-3 space-y-2 relative">
-          {/* Top: Labels + Hover Quick Peek Button */}
-          <div className="flex items-start justify-between gap-1">
-            {card.labels && card.labels.length > 0 ? (
-              <div className="flex flex-wrap gap-1 min-w-0">
-                {card.labels.map((lbl) => {
-                  const color = lbl.color || '#64748b';
-                  return (
+        <CardContent className="p-3 flex flex-col gap-2 relative">
+          {/* Quick Peek Button on Hover — absolute so it never reserves a row when the card has no labels */}
+          {!isOverlay && !isDragging && (
+            <div className="absolute right-2 top-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                type="button"
+                className="p-1 rounded-md bg-card/90 shadow-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                title="Quick View Details"
+                onClick={handleTriggerQuickPeek}
+              >
+                <Eye className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Labels — rendered only when present so untagged cards carry no empty top row */}
+          {hasLabels && (
+            <div
+              className={`flex flex-wrap gap-1 min-w-0 ${!isOverlay && !isDragging ? 'pr-7' : ''}`}
+            >
+              {card.labels!.map((lbl) => {
+                const color = lbl.color || '#64748b';
+                return (
+                  <span
+                    key={lbl.id}
+                    className="px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1"
+                    style={{
+                      backgroundColor: `${color}20`,
+                      color,
+                      border: `1px solid ${color}35`,
+                    }}
+                  >
                     <span
-                      key={lbl.id}
-                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1"
-                      style={{
-                        backgroundColor: `${color}20`,
-                        color,
-                        border: `1px solid ${color}35`,
-                      }}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="truncate max-w-[90px]">{lbl.name}</span>
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="min-w-0 flex-1" />
-            )}
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="truncate max-w-[90px]">{lbl.name}</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
 
-            {/* Quick Peek Button on Card Hover */}
-            {!isOverlay && !isDragging && (
-              <div className="opacity-0 group-hover:opacity-100 transition-opacity ml-auto flex items-center gap-1">
-                <button
-                  type="button"
-                  className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  title="Quick View Details"
-                  onClick={handleTriggerQuickPeek}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Title with Ticket Key */}
-          <div className="flex items-start gap-1.5 leading-snug">
+          {/* Title with Ticket Key (pr-7 keeps the first line clear of the hover button when there are no labels) */}
+          <div
+            className={`flex items-start gap-1.5 leading-snug ${!hasLabels && !isOverlay && !isDragging ? 'pr-7' : ''}`}
+          >
             {card.key && (
               <span className="text-[10px] font-mono font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded shrink-0 border border-primary/20">
                 {card.key}
@@ -157,22 +159,24 @@ export const KanbanCardView = memo(function KanbanCardView({
             </span>
           </div>
 
-          {/* Stage + Priority Badges if assigned */}
-          <div className="flex items-center gap-1 flex-wrap">
-            {card.priority && <PriorityBadge priority={card.priority} />}
-            {card.stage && (
-              <span
-                className="px-1.5 py-0.2 rounded text-[10px] font-medium border"
-                style={{
-                  backgroundColor: `${card.stage.color}15`,
-                  color: card.stage.color,
-                  borderColor: `${card.stage.color}30`,
-                }}
-              >
-                {card.stage.name}
-              </span>
-            )}
-          </div>
+          {/* Stage + Priority Badges — only when assigned, so cards without them get no empty row */}
+          {hasPriorityOrStage && (
+            <div className="flex items-center gap-1 flex-wrap">
+              {card.priority && <PriorityBadge priority={card.priority} />}
+              {card.stage && (
+                <span
+                  className="px-1.5 py-0.2 rounded text-[10px] font-medium border"
+                  style={{
+                    backgroundColor: `${card.stage.color}15`,
+                    color: card.stage.color,
+                    borderColor: `${card.stage.color}30`,
+                  }}
+                >
+                  {card.stage.name}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Bottom Row: Metadata Badges & Assignee Avatar */}
           <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px] text-muted-foreground gap-2">

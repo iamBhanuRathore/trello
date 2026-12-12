@@ -38,6 +38,8 @@
 
 ## Current State
 
+**Last updated:** 2026-12-13 — Kanban cards no longer reserve an empty labels row: untagged cards rendered the (empty) labels container plus its hover Quick-View button (~22px) and `space-y-2` gaps, leaving a conspicuous blank band above the title. The labels row and the priority/stage row now render only when they have content, the Quick-View button is absolutely positioned (out of flow), and the card body uses flex `gap-2` instead of `space-y-2`. Dashboard typecheck clean, 120 tests pass.
+
 **Last updated:** 2026-11-19 — Integration Hub shipped: one admin surface (`/admin/integrations`) for Apps, scoped API keys, inbound token URLs, outbound mapping integrations and event webhooks; enforced public REST API under `/v1/public/*` (cards, boards, projects, comments) with per-module scopes, field allowlists, monthly quotas and org isolation; inbound `binw_` receivers with idempotency; outbound auth-call token caching, field mapping, success checks, retries and run history. See the Log entry at the end of this file + `docs/PUBLIC_API.md`.
 **Overall phase:** Phase 1 (MVP Core), Phase 2 (Growth), and Phase 3 (Enterprise, Knowledge & Native Mobile) FULLY COMPLETED. Phase 4 in progress — 4.2 Team Chat FULLY COMPLETED; 4.1 Calendar substantially done (views, time-blocking, Google 2-way sync, overlays; Outlook deferred); 4.3 Git automations DONE. Recent: sliding refresh-token families, URL-synced task dialog fix, My Tasks sidebar badge, automation builder UI, 5.5 Media + 4.6 triage inbox / inbound email, and backend entrypoint modularization + Redis/worker service singletons (see Roadmap). Next: 4.4 CRDT docs / 4.5 huddles, plus check-docs follow-ups below.
 
@@ -3248,3 +3250,9 @@ _Two guards I initially wrote wrong, recorded because the wrongness is instructi
   5. Updated `docs/README.md` to prune removed files from the Document Map and Authority Hierarchy.
 - **Validation:** Prettier clean, `./scripts/check-docs.sh` passed, all 12 remaining docs exist and resolve.
 - **What's next:** Continue Phase 2 polish items.
+
+### 2026-12-13 — Kanban card: no empty labels row on untagged cards
+
+- **What was done:** `KanbanCardView` always rendered its top labels row — an empty flex-1 span plus the opacity-0 hover Quick-View button — so cards without labels carried ~30px of dead space above the title (button height + `space-y-2` gaps). The labels row now renders only when `card.labels` is non-empty, the priority/stage row only when a priority or stage is assigned (same defect, visible on subtask cards), the Quick-View button is absolutely positioned at the top-right so it reserves no layout height (title/labels get `pr-7` only in the non-overlay state to stay clear of it), and the card body switched from `space-y-2` to flex `gap-2` so out-of-flow children cannot consume a gap.
+- **Validation:** dashboard `tsc -b` clean; `bun test src` 120 pass / 0 fail.
+- **What's next:** unchanged — Phase 2 polish (Admin Panels).
