@@ -2106,3 +2106,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Dedicated SFU media server (deferred — unnecessary ops overhead for small team standup/triage huddles; mesh works with zero extra services and can swap behind `useHuddleController` later); modal huddle dialog (rejected — blocks navigating boards and docs during standups).
 
 **Consequences.** Zero new backend infrastructure or migrations needed. Best suited for small-to-medium agile standup huddles (up to ~6–8 active video participants); larger town-hall rooms would swap the P2P mesh in `useHuddleController` for an SFU adapter.
+
+## 2026-12-14 (6) — AI Copilot: Hybrid LLM-with-Heuristic-Fallback Engine & Completed-Sprint Velocity Baseline
+
+**Context:** Boardly's Roadmap calls for an AI Copilot covering task summarization, sprint velocity forecasting, and PR description drafting. Local developer setups, CI runners, and Playwright E2E environments must work reliably with zero external LLM API keys or third-party quota failures, while production workspaces with Gemini or OpenAI credentials should benefit from generative phrasing.
+
+**Decision:**
+
+1. **Hybrid provider abstraction with deterministic heuristic fallback (`apps/backend/src/modules/ai/provider.ts`, `heuristics.ts`).** Numerical velocity calculations (weighted moving average, OLS linear slope, conservative–optimistic confidence bands, backlog sprint clearance, and active-sprint elapsed pace) always execute deterministically in TypeScript from PostgreSQL rows (`getProjectVelocity`, `cards`). When `AI_API_KEY` is configured and `AI_PROVIDER !== 'heuristic'`, Gemini (`gemini-2.5-flash`) or OpenAI (`gpt-4o-mini`) produces Zod-validated JSON narratives/summaries within `AI_TIMEOUT_MS`; otherwise — or if the external call fails — the backend returns the structured heuristic synthesis cleanly and transparently labels `mode: 'heuristic' | 'llm'` and `model` in the response payload.
+2. **Completed-sprint exclusion of partial active sprints in velocity regression.** Early testing showed that including a newly started `active` sprint (e.g., 6 points burned on day 2 following `[16, 22, 28]` completed sprints) skewed the OLS regression slope steeply negative. `buildHeuristicVelocityForecast` computes historical averages, standard deviation, and trend slope strictly across `completed` sprints whenever at least one completed sprint exists, evaluating the `active` sprint separately in `activeSprintAssessment`.
+3. **Separate pure formatters from `api.ts` clients (`aiFormatters.ts`).** Importing `aiService` (which imports `api.ts` → `authStore.ts`) in Bun unit tests caused Bun's module cache to initialize `useAuthStore` ahead of `authStore.*.test.ts`'s `mock.module('../lib/api', ...)` dynamic import sequence. Pure helpers (`formatTaskSummaryComment`) live in `aiFormatters.ts` with zero `api`/store imports.
+
+**Alternatives considered.** Failing with 503 when `AI_API_KEY` is unset (rejected — breaks local/CI UX and E2E verification); introducing a new `ai_generations` audit table upfront (deferred — on-demand stateless synthesis over existing card/sprint queries ships with zero migration risk).
+
+**Consequences.** Zero database migrations needed, works 100% deterministically offline, and cleanly upgrades to Gemini or OpenAI by setting `AI_API_KEY` without code changes.

@@ -171,6 +171,19 @@ export const baseEnvSchema = z.object({
     .optional()
     .transform((v) => (v === '' ? undefined : v))
     .pipe(z.string().optional()),
+
+  // AI Copilot assistant (task summarization, velocity forecast, PR drafts).
+  // Defaults to heuristic intelligence when AI_API_KEY is unset.
+  AI_PROVIDER: z.enum(['auto', 'gemini', 'openai', 'heuristic']).default('auto'),
+  AI_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  AI_MODEL: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
 });
 
 export const envSchema = baseEnvSchema.superRefine((val, ctx) => {

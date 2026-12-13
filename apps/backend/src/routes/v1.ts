@@ -48,6 +48,7 @@ import {
 } from '../modules/integrations/inbound-routes';
 import { outboundRoutes } from '../modules/integrations/outbound-routes';
 import { publicApiRoutes } from '../modules/public-api/routes';
+import { aiRoutes } from '../modules/ai/routes';
 
 /**
  * Aggregated /v1 domain routes.
@@ -111,6 +112,7 @@ export const v1Routes = new Elysia()
   .use(mediaRoutes)
   .use(searchRoutes)
   .use(importerRoutes)
+  .use(aiRoutes)
 
   // ── Operations, Governance & Platform ──
   .use(timeTrackingRoutes)

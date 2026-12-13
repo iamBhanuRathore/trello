@@ -21,6 +21,7 @@ import { api } from '../lib/api';
 import { QueryError } from '../components/common/QueryError';
 import { usePermissions, permissionReason } from '../hooks/usePermissions';
 import { useDialogClose } from '../hooks/useDialogClose';
+import { AiVelocityForecastCard } from '../components/reports/AiVelocityForecastCard';
 
 export const ProjectSprints = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -85,6 +86,8 @@ export const ProjectSprints = () => {
         </div>
         <CreateSprintDialog projectId={projectId!} />
       </div>
+
+      {projectId && <AiVelocityForecastCard projectId={projectId} />}
 
       {showLoading ? (
         <div className="flex flex-col gap-8" aria-label="Loading sprints">

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@boardly/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@boardly/ui/select';
+import { AiVelocityForecastCard } from '../components/reports/AiVelocityForecastCard';
 
 export function ProjectReports() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -407,206 +408,210 @@ export function ProjectReports() {
 
       {/* TAB 1: SPRINT BURNDOWN & VELOCITY */}
       {activeTab === 'burndown' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Burndown Chart Card (8 Cols) */}
-          <div className="lg:col-span-8 p-6 rounded-2xl border bg-card/80 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-              <div>
-                <h3 className="font-semibold text-base flex items-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-indigo-500" /> Sprint Burndown Chart
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Actual story points remaining vs. ideal linear progression trajectory.
-                </p>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Burndown Chart Card (8 Cols) */}
+            <div className="lg:col-span-8 p-6 rounded-2xl border bg-card/80 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+                <div>
+                  <h3 className="font-semibold text-base flex items-center gap-2">
+                    <TrendingDown className="w-4 h-4 text-indigo-500" /> Sprint Burndown Chart
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Actual story points remaining vs. ideal linear progression trajectory.
+                  </p>
+                </div>
+
+                {/* Sprint Selector */}
+                {sprints && sprints.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <Select value={currentSprintId} onValueChange={setSelectedSprintId}>
+                      <SelectTrigger className="w-52">
+                        <SelectValue placeholder="Select sprint" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sprints.map((s: any) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name} ({s.status})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
 
-              {/* Sprint Selector */}
-              {sprints && sprints.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <Select value={currentSprintId} onValueChange={setSelectedSprintId}>
-                    <SelectTrigger className="w-52">
-                      <SelectValue placeholder="Select sprint" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {sprints.map((s: any) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name} ({s.status})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {/* SVG Burndown Rendering */}
+              {burndownPoints.length > 0 ? (
+                <div className="w-full overflow-x-auto pt-2">
+                  <svg
+                    viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                    className="w-full h-auto min-w-[500px]"
+                  >
+                    {/* Grid Lines */}
+                    {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+                      const y = padding.top + innerHeight * (1 - ratio);
+                      const val = Math.round(maxPoints * ratio);
+                      return (
+                        <g key={ratio}>
+                          <line
+                            x1={padding.left}
+                            y1={y}
+                            x2={padding.left + innerWidth}
+                            y2={y}
+                            stroke="currentColor"
+                            className="text-muted/30"
+                            strokeDasharray="4 4"
+                          />
+                          <text
+                            x={padding.left - 10}
+                            y={y + 4}
+                            textAnchor="end"
+                            className="text-[10px] fill-muted-foreground font-mono"
+                          >
+                            {val}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Ideal Linear Line (Dashed) */}
+                    <line
+                      x1={padding.left}
+                      y1={padding.top}
+                      x2={padding.left + innerWidth}
+                      y2={padding.top + innerHeight}
+                      stroke="#94a3b8"
+                      strokeWidth="2"
+                      strokeDasharray="6 6"
+                    />
+
+                    {/* Actual Burndown Polyline & Fill */}
+                    {(() => {
+                      const polyPoints = burndownPoints.map((pt: any, idx: number) => {
+                        const x =
+                          padding.left +
+                          (idx / Math.max(1, burndownPoints.length - 1)) * innerWidth;
+                        const y = padding.top + innerHeight * (1 - pt.actualRemaining / maxPoints);
+                        return `${x},${y}`;
+                      });
+
+                      const areaPoints = [
+                        `${padding.left},${padding.top + innerHeight}`,
+                        ...polyPoints,
+                        `${padding.left + innerWidth},${padding.top + innerHeight}`,
+                      ].join(' ');
+
+                      return (
+                        <>
+                          <polygon
+                            points={areaPoints}
+                            className="fill-indigo-500/10 dark:fill-indigo-500/20"
+                          />
+                          <polyline
+                            points={polyPoints.join(' ')}
+                            fill="none"
+                            stroke="#6366f1"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          {burndownPoints.map((pt: any, idx: number) => {
+                            const x =
+                              padding.left +
+                              (idx / Math.max(1, burndownPoints.length - 1)) * innerWidth;
+                            const y =
+                              padding.top + innerHeight * (1 - pt.actualRemaining / maxPoints);
+                            return (
+                              <circle
+                                key={idx}
+                                cx={x}
+                                cy={y}
+                                r="4"
+                                className="fill-white dark:fill-slate-900 stroke-indigo-600 stroke-2 hover:r-6 transition-all"
+                              />
+                            );
+                          })}
+                        </>
+                      );
+                    })()}
+                  </svg>
+
+                  {/* Legend */}
+                  <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground pt-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-400" />
+                      <span>Ideal Burndown</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-1 bg-indigo-500 rounded-full" />
+                      <span className="font-semibold text-foreground">Actual Remaining Points</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-48 flex items-center justify-center text-xs text-muted-foreground italic">
+                  No active sprint timeline found. Start a sprint to view real-time burndown.
                 </div>
               )}
             </div>
 
-            {/* SVG Burndown Rendering */}
-            {burndownPoints.length > 0 ? (
-              <div className="w-full overflow-x-auto pt-2">
-                <svg
-                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                  className="w-full h-auto min-w-[500px]"
-                >
-                  {/* Grid Lines */}
-                  {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-                    const y = padding.top + innerHeight * (1 - ratio);
-                    const val = Math.round(maxPoints * ratio);
-                    return (
-                      <g key={ratio}>
-                        <line
-                          x1={padding.left}
-                          y1={y}
-                          x2={padding.left + innerWidth}
-                          y2={y}
-                          stroke="currentColor"
-                          className="text-muted/30"
-                          strokeDasharray="4 4"
-                        />
-                        <text
-                          x={padding.left - 10}
-                          y={y + 4}
-                          textAnchor="end"
-                          className="text-[10px] fill-muted-foreground font-mono"
-                        >
-                          {val}
-                        </text>
-                      </g>
-                    );
-                  })}
+            {/* Velocity History Card (4 Cols) */}
+            <div className="lg:col-span-4 p-6 rounded-2xl border bg-card/80 shadow-xs flex flex-col justify-between space-y-4">
+              <div>
+                <h3 className="font-semibold text-base flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-purple-500" /> Sprint Velocity
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Story points planned vs. completed per sprint.
+                </p>
 
-                  {/* Ideal Linear Line (Dashed) */}
-                  <line
-                    x1={padding.left}
-                    y1={padding.top}
-                    x2={padding.left + innerWidth}
-                    y2={padding.top + innerHeight}
-                    stroke="#94a3b8"
-                    strokeWidth="2"
-                    strokeDasharray="6 6"
-                  />
-
-                  {/* Actual Burndown Polyline & Fill */}
-                  {(() => {
-                    const polyPoints = burndownPoints.map((pt: any, idx: number) => {
-                      const x =
-                        padding.left + (idx / Math.max(1, burndownPoints.length - 1)) * innerWidth;
-                      const y = padding.top + innerHeight * (1 - pt.actualRemaining / maxPoints);
-                      return `${x},${y}`;
-                    });
-
-                    const areaPoints = [
-                      `${padding.left},${padding.top + innerHeight}`,
-                      ...polyPoints,
-                      `${padding.left + innerWidth},${padding.top + innerHeight}`,
-                    ].join(' ');
-
-                    return (
-                      <>
-                        <polygon
-                          points={areaPoints}
-                          className="fill-indigo-500/10 dark:fill-indigo-500/20"
-                        />
-                        <polyline
-                          points={polyPoints.join(' ')}
-                          fill="none"
-                          stroke="#6366f1"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        {burndownPoints.map((pt: any, idx: number) => {
-                          const x =
-                            padding.left +
-                            (idx / Math.max(1, burndownPoints.length - 1)) * innerWidth;
-                          const y =
-                            padding.top + innerHeight * (1 - pt.actualRemaining / maxPoints);
-                          return (
-                            <circle
-                              key={idx}
-                              cx={x}
-                              cy={y}
-                              r="4"
-                              className="fill-white dark:fill-slate-900 stroke-indigo-600 stroke-2 hover:r-6 transition-all"
-                            />
-                          );
-                        })}
-                      </>
-                    );
-                  })()}
-                </svg>
-
-                {/* Legend */}
-                <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground pt-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-400" />
-                    <span>Ideal Burndown</span>
+                {/* Velocity Avg */}
+                <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 mt-4">
+                  <div className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+                    Average Velocity
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-1 bg-indigo-500 rounded-full" />
-                    <span className="font-semibold text-foreground">Actual Remaining Points</span>
+                  <div className="text-2xl font-bold text-foreground mt-1">
+                    {velocityData?.averageVelocity || 0}{' '}
+                    <span className="text-xs font-normal text-muted-foreground">pts / sprint</span>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="h-48 flex items-center justify-center text-xs text-muted-foreground italic">
-                No active sprint timeline found. Start a sprint to view real-time burndown.
-              </div>
-            )}
-          </div>
 
-          {/* Velocity History Card (4 Cols) */}
-          <div className="lg:col-span-4 p-6 rounded-2xl border bg-card/80 shadow-xs flex flex-col justify-between space-y-4">
-            <div>
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-purple-500" /> Sprint Velocity
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Story points planned vs. completed per sprint.
-              </p>
-
-              {/* Velocity Avg */}
-              <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 mt-4">
-                <div className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                  Average Velocity
-                </div>
-                <div className="text-2xl font-bold text-foreground mt-1">
-                  {velocityData?.averageVelocity || 0}{' '}
-                  <span className="text-xs font-normal text-muted-foreground">pts / sprint</span>
-                </div>
-              </div>
-
-              {/* Sprints List */}
-              <div className="space-y-3 mt-4">
-                {velocityData?.sprints && velocityData.sprints.length > 0 ? (
-                  velocityData.sprints.map((s: any) => (
-                    <div key={s.sprintId} className="space-y-1 text-xs">
-                      <div className="flex justify-between text-muted-foreground">
-                        <span className="font-medium text-foreground">{s.name}</span>
-                        <span className="font-mono font-semibold">
-                          {s.completedPoints} / {s.plannedPoints} pts
-                        </span>
+                {/* Sprints List */}
+                <div className="space-y-3 mt-4">
+                  {velocityData?.sprints && velocityData.sprints.length > 0 ? (
+                    velocityData.sprints.map((s: any) => (
+                      <div key={s.sprintId} className="space-y-1 text-xs">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span className="font-medium text-foreground">{s.name}</span>
+                          <span className="font-mono font-semibold">
+                            {s.completedPoints} / {s.plannedPoints} pts
+                          </span>
+                        </div>
+                        <div className="w-full bg-muted rounded-full h-2 overflow-hidden flex">
+                          <div
+                            className="bg-purple-500 h-full rounded-full"
+                            style={{
+                              width: `${
+                                s.plannedPoints > 0
+                                  ? Math.min(100, (s.completedPoints / s.plannedPoints) * 100)
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-full bg-muted rounded-full h-2 overflow-hidden flex">
-                        <div
-                          className="bg-purple-500 h-full rounded-full"
-                          style={{
-                            width: `${
-                              s.plannedPoints > 0
-                                ? Math.min(100, (s.completedPoints / s.plannedPoints) * 100)
-                                : 0
-                            }%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-muted-foreground italic">
-                    No completed sprints recorded yet.
-                  </p>
-                )}
+                    ))
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">
+                      No completed sprints recorded yet.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
+          {projectId && <AiVelocityForecastCard projectId={projectId} />}
         </div>
       )}
 

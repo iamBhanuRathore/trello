@@ -5,3 +5,4 @@ export * from './schemas/index';
 export * from './integration-hub';
 export * from './docs';
 export * from './huddles';
+export * from './ai';

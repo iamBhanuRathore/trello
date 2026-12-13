@@ -4,6 +4,8 @@
 
 - Focus on Phase 2 polish items (Admin Panels).
 
+**Current state — 2026-12-14 (6):** Roadmap AI Copilot Assistant shipped — added `/v1/ai/status`, `POST /v1/ai/cards/:cardId/summarize`, `POST /v1/ai/cards/:cardId/pr-description`, and `POST /v1/ai/projects/:projectId/velocity-forecast` (`CARD_PERMISSIONS.READ` + `requireCardAccess` for tasks, `PROJECT_PERMISSIONS.READ_REPORTS` for velocity), backed by an optional LLM provider (`gemini` / `openai` via `AI_API_KEY` + `AI_PROVIDER`) with a deterministic statistical/heuristic engine fallback so all features work offline/zero-key. Dashboard integrates `TaskAiSummaryCard` (summarize + copy + post-as-comment), `AiPrDescriptionPanel` inside `GitDevSection` (editable Markdown + preview + `Closes <key>`), and `AiVelocityForecastCard` inside `ProjectReports` & `ProjectSprints` (velocity band, trend slope, active sprint pace, backlog horizon). Previously in `2026-12-14 (5)`, Roadmap 5.1 Admin UI shipped. See Log + Decisions 2026-12-14 (6).
+
 **Current state — 2026-12-14 (5):** Roadmap 5.1 Admin UI & Card Components completed — shipped `/admin/components` (`Components`, `Assignment Rules & Policy`, and `Member Team Roles` tabs in `ComponentsAdmin`) plus `CardComponentsPicker` inside `TaskMetadataGrid`, wired to `/v1/components/*` and `/v1/roles/members/*` with typed `componentsService`, optimistic/dirty-tracked Org Assignment Policy controls, permission-gated UI (`board.update`, `org.update`), `QueryError` states, and `useDialogClose` delete confirmations. Previously in `2026-12-14 (4)`, Roadmap 4.5 (Live Audio/Video Huddles & Virtual Rooms) shipped. See Log + Decisions 2026-12-14 (4).
 
 **Current state — 2026-12-14 (4):** Roadmap 4.5 (Live Audio/Video Huddles & Virtual Rooms) shipped — WebRTC peer-to-peer voice, video, and screen-sharing huddles scoped to chat channels (`channel:<id>`) and projects (`project:<id>`), backed by an in-memory `HuddleRoomRegistry`, WebSocket signaling (`huddle:join|leave|media_state|signal`) over `/v1/realtime/ws`, and `GET /v1/huddles/active` org activity listing. Dashboard `useHuddleStore` + `useHuddleController` + `FloatingHuddleOverlay` live at the `DashboardLayout` shell so huddles (and minimized mini-huddle pills) persist while navigating across Chat, Kanban Boards, and Project Docs, with a listen-only fallback when microphone access is absent. Also pinned `HuddleRoomRegistry` socket identity to `ws.data ?? ws` so Elysia's per-event `ws` wrapper matches across `open`/`message`/`close`. See Log + Decisions 2026-12-14 (4).
@@ -52,7 +54,7 @@
 
 ## Current State
 
-**Last updated:** 2026-12-14 (5) — Roadmap 5.1 Admin UI (`/admin/components` Components, Assignment Rules & Policy, Member Team Roles) + `CardComponentsPicker` shipped. See Log entry below.
+**Last updated:** 2026-12-14 (6) — AI Copilot Assistant (task summarization, sprint velocity forecasting, PR description drafting) shipped. See Log entry below.
 
 **Last updated:** 2026-12-14 (3) — Roadmap 4.4 CRDT Multi-Cursor Docs shipped (Yjs + Tiptap v3 over `/v1/realtime/ws`, migration `0046`, collaborator carets/halos, 4 dynamic embeds, WS `authReady` + `eventBus` same-instance delivery fix, multi-context E2E). See Log entry below.
 
@@ -3350,3 +3352,17 @@ The board-level Automations modal was the last create/delete-only rule surface (
   - `MemberTeamRolesTab.tsx`: Org member picker + attach/detach team roles (`Lead` / `Developer` / `Tester` / custom roles).
 - **Navigation, Routing & Card UI:** Registered `/admin/components` (`Components & Routing` with `Boxes` icon) in `AdminLayout.tsx` and lazy-loaded `ComponentsAdmin` in `App.tsx`; added `CardComponentsPicker.tsx` inside `TaskMetadataGrid.tsx` so task drawers can attach/detach board components per card.
 - **Verification:** `bun run typecheck` (6/6), `oxlint` (0 warnings/0 errors across 290 files), dashboard `bun test src` (126 pass, 0 fail), and Playwright `smoke` + `e2e/full/components-admin.spec.ts` (component CRUD, policy/team-roles tabs, `820px`/`390px` zero horizontal overflow).
+
+### 2026-12-14 (6) — AI Copilot Assistant: Task Summarization, Sprint Velocity Forecasting & PR Descriptions
+
+- **Config & Shared Types (`packages/shared-types/src/ai.ts`, `apps/backend/src/lib/env.ts`, `.env.example`):** Added shared AI Copilot contracts (`AiCopilotStatus`, `TaskSummaryResult`, `VelocityForecastResult`, `PrDescriptionResult`, `PrDescriptionTone`) and optional `AI_PROVIDER` (`auto|gemini|openai|heuristic`), `AI_API_KEY`, `AI_MODEL`, and `AI_TIMEOUT_MS` env configuration.
+- **Backend Module (`apps/backend/src/modules/ai/`):**
+  - `heuristics.ts`: Pure deterministic analyzers — structured task summary synthesis (progress counters, incomplete subtasks/checklists → action items, overdue/unassigned/blocker comment risk flags), recency-weighted moving-average + OLS linear regression sprint velocity forecasting (filtering to completed sprints when available so partial active sprints don't skew historical slope, plus active-sprint elapsed-vs-completed pace check and backlog clearance horizon), and conventional Markdown PR draft generation (`Closes <key>`, commits, subtasks, checklists).
+  - `provider.ts`: Optional Gemini (`generativelanguage.googleapis.com`) and OpenAI (`api.openai.com`) JSON-structured completion adapters with `AbortSignal.timeout`, Zod validation, and automatic fallback to deterministic heuristic intelligence (`mode: 'llm' | 'heuristic'`).
+  - `service.ts` & `routes.ts`: Mounted `/v1/ai/status`, `POST /v1/ai/cards/:cardId/summarize`, `POST /v1/ai/cards/:cardId/pr-description` (`CARD_PERMISSIONS.READ` + `getCard` private-card access checks), and `POST /v1/ai/projects/:projectId/velocity-forecast` (`PROJECT_PERMISSIONS.READ_REPORTS`).
+- **Dashboard Integrations (`apps/dashboard/src/`):**
+  - `lib/aiService.ts` & `lib/aiFormatters.ts`: Typed API client and Markdown comment formatter (kept cleanly separated so pure unit tests don't trigger `api` → `authStore` test-order circular imports).
+  - `TaskAiSummaryCard.tsx` inside `TaskDetailView.tsx`: On-demand task brief with copy, Post as Comment (`card.comment.create`/`card.update`), progress badges, risks, and Escape dismissal.
+  - `AiPrDescriptionPanel.tsx` inside `GitDevSection.tsx`: Editable Markdown PR draft with tone toggle (`detailed`/`concise`), base-branch selector, Markdown Preview, and Title/Body copy buttons.
+  - `AiVelocityForecastCard.tsx` inside `ProjectReports.tsx` & `ProjectSprints.tsx`: Trend pill, commitment range (`conservative`–`optimistic`), active sprint pace, interactive backlog horizon calculator, and planning risks/recommendations.
+- **Verification:** `ai.test.ts` (6/6), dashboard `bun test src` (127/127 incl. contract guards), `oxlint` (0/0 across 296 files), `bun run typecheck` (6/6), and Playwright `smoke` + `e2e/full/ai-copilot.spec.ts` (full card summarize → post comment → PR draft → reports velocity forecast + `820px`/`390px` responsive checks). See Decisions 2026-12-14 (6).

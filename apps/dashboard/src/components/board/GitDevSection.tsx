@@ -7,10 +7,12 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { gitService } from '../../lib/gitService';
 import { QueryError } from '../common/QueryError';
+import { AiPrDescriptionPanel } from './AiPrDescriptionPanel';
 
 const STATE_STYLES: Record<string, string> = {
   open: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25',
@@ -34,6 +36,7 @@ const retryServerFaults = (failureCount: number, error: unknown) =>
 
 export const GitDevSection: React.FC<{ cardId: string }> = ({ cardId }) => {
   const [copied, setCopied] = useState(false);
+  const [showPrDraft, setShowPrDraft] = useState(false);
 
   const {
     data: links = [],
@@ -76,7 +79,7 @@ export const GitDevSection: React.FC<{ cardId: string }> = ({ cardId }) => {
       id="section-development"
       className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card shadow-2xs space-y-3"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitBranch className="w-4 h-4 text-slate-500" />
           <span className="text-sm font-bold text-foreground">Development</span>
@@ -86,22 +89,36 @@ export const GitDevSection: React.FC<{ cardId: string }> = ({ cardId }) => {
             </span>
           )}
         </div>
-        {branchData?.branch && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {branchData?.branch && (
+            <button
+              type="button"
+              onClick={copyBranch}
+              title={`Create branch: ${branchData.branch}`}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-muted/60 border border-border/60 hover:border-primary/50 text-[11px] font-mono font-semibold transition-colors cursor-pointer max-w-[220px]"
+            >
+              <span className="truncate">{branchData.branch}</span>
+              {copied ? (
+                <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+              ) : (
+                <Copy className="w-3 h-3 text-muted-foreground shrink-0" />
+              )}
+            </button>
+          )}
           <button
             type="button"
-            onClick={copyBranch}
-            title={`Create branch: ${branchData.branch}`}
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-muted/60 border border-border/60 hover:border-primary/50 text-[11px] font-mono font-semibold transition-colors cursor-pointer max-w-[220px]"
+            onClick={() => setShowPrDraft((v) => !v)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 transition-colors cursor-pointer"
           >
-            <span className="truncate">{branchData.branch}</span>
-            {copied ? (
-              <Check className="w-3 h-3 text-emerald-500 shrink-0" />
-            ) : (
-              <Copy className="w-3 h-3 text-muted-foreground shrink-0" />
-            )}
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>{showPrDraft ? 'Hide PR Draft' : 'Draft PR Description'}</span>
           </button>
-        )}
+        </div>
       </div>
+
+      {showPrDraft && (
+        <AiPrDescriptionPanel cardId={cardId} onClose={() => setShowPrDraft(false)} />
+      )}
 
       {linksError ? (
         <QueryError

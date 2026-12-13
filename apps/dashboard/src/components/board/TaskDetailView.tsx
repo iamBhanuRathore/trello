@@ -30,6 +30,7 @@ import { usePermissions, permissionReason } from '../../hooks/usePermissions';
 // Extracted Domain Subcomponents
 import { TaskDetailHeader } from './task-detail/TaskDetailHeader';
 import { TaskDescriptionCard } from './task-detail/TaskDescriptionCard';
+import { TaskAiSummaryCard } from './task-detail/TaskAiSummaryCard';
 import { TaskMetadataGrid } from './task-detail/TaskMetadataGrid';
 import { TaskSubtasksCard } from './task-detail/TaskSubtasksCard';
 import { TaskCustomFieldsCard } from './task-detail/TaskCustomFieldsCard';
@@ -1044,6 +1045,16 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
               onDiscardDescription={handleDiscardDescription}
               onInsertMarkdown={insertMarkdown}
             />
+
+            {cardId && (
+              <TaskAiSummaryCard
+                cardId={cardId}
+                onPostComment={async (body) => {
+                  await addCommentMutation.mutateAsync({ body });
+                }}
+                isPostingComment={addCommentMutation.isPending}
+              />
+            )}
 
             {/* Core Metadata Grid */}
             <TaskMetadataGrid
