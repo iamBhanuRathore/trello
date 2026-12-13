@@ -41,6 +41,7 @@ import {
   KeyRound,
   Tag,
   Flag,
+  Boxes,
 } from 'lucide-react';
 
 interface NavItem {
@@ -52,6 +53,7 @@ interface NavItem {
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { name: 'Users', path: `/admin/users`, icon: Users },
   { name: 'Roles & Permissions', path: `/admin/roles`, icon: Shield },
+  { name: 'Components & Routing', path: `/admin/components`, icon: Boxes },
   { name: 'Single Sign-On (SSO)', path: `/admin/sso`, icon: KeyRound },
   { name: 'Audit Logs', path: `/admin/audit-logs`, icon: FileText },
   { name: 'Billing', path: `/admin/billing`, icon: CreditCard },

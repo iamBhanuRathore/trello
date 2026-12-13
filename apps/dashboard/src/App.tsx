@@ -94,6 +94,9 @@ const Users = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m
 const CustomRoles = lazy(() =>
   import('./pages/admin/CustomRoles').then((m) => ({ default: m.CustomRoles }))
 );
+const ComponentsAdmin = lazy(() =>
+  import('./pages/admin/ComponentsAdmin').then((m) => ({ default: m.ComponentsAdmin }))
+);
 const Priorities = lazy(() =>
   import('./pages/admin/Priorities').then((m) => ({ default: m.Priorities }))
 );
@@ -226,6 +229,7 @@ export function App() {
                 <Route index element={<Navigate to="users" replace />} />
                 <Route path="users" element={<Users />} />
                 <Route path="roles" element={<CustomRoles />} />
+                <Route path="components" element={<ComponentsAdmin />} />
                 <Route path="priorities" element={<Priorities />} />
                 <Route path="sso" element={<SSOSettings />} />
                 <Route

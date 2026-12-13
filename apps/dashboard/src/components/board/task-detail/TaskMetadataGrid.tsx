@@ -4,6 +4,7 @@ import { DatePicker } from '@boardly/ui';
 import { SearchableSelect, ListSearchableSelect } from '../../ui/SearchableSelect';
 import { MemberPicker } from '../MemberPicker';
 import { LabelPicker } from '../LabelPicker';
+import { CardComponentsPicker } from '../CardComponentsPicker';
 import { copyTextToClipboard } from '../../../utils/taskIdentifier';
 import { sprintsService } from '../../../lib/sprintsService';
 import {
@@ -665,6 +666,9 @@ export const TaskMetadataGrid: React.FC<TaskMetadataGridProps> = ({
           </div>
         )}
       </div>
+
+      {/* Components */}
+      <CardComponentsPicker boardId={card.boardId} cardId={card.id} />
     </div>
   );
 };
