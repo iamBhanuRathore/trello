@@ -2046,3 +2046,18 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Fixing only the frontend (hydrate on login, leave payloads thin) — rejected: every other client (mobile, future apps) would repeat the bug, and the API contract would keep two different `user` shapes for the same concept. Replacing the collision fallback (`closestCorners`) to eliminate gap flip-flop — rejected: it changes drop targeting everywhere to fix a drag-over-commit problem; the guard is local to the splice that actually oscillates. Removing the virtualized→plain switch during drag — rejected: the spec contract (all rows mounted for collision math) is correct; the crash was the flip-flop, not the switch.
 
 **Consequences.** Fresh logins render the full gated UI immediately on every client. Slow, deliberate cross-column drags near a boundary no longer risk a board crash; the 300ms window is invisible in normal use. The smoke suite is fully green locally (51 pass / 1 skip), which also makes it a usable regression net again — the next failure will mean something. Backend auth tests for the new payload shape exist but were not run locally (no test DB in this environment); CI runs them.
+
+## 2026-12-14 — Board automation rules: the row is the editor, name is derived
+
+**Context.** Roadmap 5.7: board-level automation rules could be created and deleted but not edited — the modal had no edit path, and an earlier fix-only pass had deliberately removed the tiles' misleading hover affordance instead of half-building an editor (pinned by `dead-ui.contract.test.ts`). The backend `PUT` endpoint already existed; the project automation engine already edits rules through a full editor. Benchmark (per AGENTS §7): Linear, Jira Automation and Trello Butler all make the rule row itself the edit entry point — click row, builder opens prefilled, save is dirty-gated.
+
+**Decisions.**
+
+1. **Edit reuses the create builder, prefilled + snapshotted.** One form for create and edit (no second editor surface to drift). Opening an edit stores the prefill as a pristine snapshot; dirty = current builder differs from snapshot. This drives both the Save button ("No changes to save yet" when pristine) and the dialog close contract.
+2. **Dirty means changed, not open.** For edits, `useDialogClose`'s dirty flag tracks snapshot divergence, so Esc on a pristine edit closes the dialog immediately instead of collapsing an untouched builder first. Create mode keeps the existing behaviour (open builder counts as dirty and collapses first).
+3. **The rule name is regenerated on save, never carried.** The name is a derived display string (`When card moved to X, then Y`) encoding trigger+action; preserving it across an edit would leave a lying label. Same string builder for create and edit.
+4. **The dead-UI guard flipped rather than deleted.** It now asserts the tile is a real named button wired to `onEdit` and that an update mutation exists — the class of bug (affordance without implementation) is still impossible, now from the other side.
+
+**Alternatives considered.** A separate edit dialog — rejected: two forms for one payload shape guarantees drift, and the project engine's single `RuleEditor`-for-both-modes is the in-repo precedent. Keeping the original name on edit — rejected: stale names actively misdescribe the rule. Optimistic tile updates — rejected: create/delete already go through query invalidation; edit matches.
+
+**Consequences.** Board rules are fully CRUD from the same modal. Unifying the legacy board-rule surface into the project automation engine remains open as a separate decision — this entry intentionally does not prejudge it.

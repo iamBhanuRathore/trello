@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { eventBus } from '../../lib/event-bus';
 import { db } from '../../db/index';
 import { boards, organizations, workspaces, projects, cards, lists } from '../../db/schema/index';
-import { createAutomation, setupAutomationEngine } from './service';
+import {
+  createAutomation,
+  listAutomations,
+  updateAutomation,
+  setupAutomationEngine,
+} from './service';
 import { deleteTestOrg } from '../../test-utils';
 
 describe('Automations', () => {
@@ -75,5 +80,40 @@ describe('Automations', () => {
 
     await new Promise((r) => setTimeout(r, 100));
     expect(true).toBe(true);
+  });
+
+  // Roadmap 5.7: board rules were create/delete-only from the UI even though
+  // this endpoint existed. Pin the partial-update contract the edit path
+  // relies on: only supplied fields change, unknown rules 404.
+  it('updates name/trigger/action and preserves untouched fields', async () => {
+    const [rule] = await listAutomations(db, boardId);
+    expect(rule).toBeDefined();
+
+    const [otherList] = await db
+      .insert(lists)
+      .values({ boardId, name: 'Review', position: 2 })
+      .returning();
+
+    const updated = await updateAutomation(db, boardId, rule!.id, {
+      name: 'Renamed rule',
+      triggerJson: { type: 'card_moved', listId: otherList!.id },
+      actionJson: { type: 'add_label', labelId: 'other-label-id' },
+    });
+    expect(updated.name).toBe('Renamed rule');
+    expect(updated.triggerJson).toEqual({ type: 'card_moved', listId: otherList!.id });
+    expect(updated.actionJson).toEqual({ type: 'add_label', labelId: 'other-label-id' });
+
+    // Partial update: name only — trigger/action untouched.
+    const renamed = await updateAutomation(db, boardId, rule!.id, { name: 'Again' });
+    expect(renamed.name).toBe('Again');
+    expect(renamed.triggerJson).toEqual({ type: 'card_moved', listId: otherList!.id });
+    expect(renamed.actionJson).toEqual({ type: 'add_label', labelId: 'other-label-id' });
+  });
+
+  it('404s when updating a rule on another board', async () => {
+    const [rule] = await listAutomations(db, boardId);
+    await expect(
+      updateAutomation(db, '00000000-0000-0000-0000-000000000000', rule!.id, { name: 'x' })
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

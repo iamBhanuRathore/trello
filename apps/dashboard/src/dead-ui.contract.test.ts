@@ -187,19 +187,26 @@ describe('My Tasks counters match their lists', () => {
   });
 });
 
-describe('automation rule rows do not look editable', () => {
-  it('no rule tile carries a click affordance it does not implement', async () => {
+describe('automation rule rows are real edit buttons', () => {
+  it('the rule tile click is implemented, named, and wired to an update', async () => {
     const src = await read('components/board/AutomationsModal.tsx');
-    // There is no edit path for a rule anywhere in the file — only create and
-    // delete. The hover tint advertised a row click that did nothing, so the
-    // affordance was removed rather than a half-built editor added (adding rule
-    // editing would be a feature, and this pass is fix-only).
+    // History: this guard originally asserted the opposite — the tile had a
+    // hover tint but no edit path anywhere in the file, so the fake
+    // affordance was removed rather than a half-built editor added during a
+    // fix-only pass. Rule editing landed 2026-12-13 (Roadmap 5.7), so the
+    // contract flipped: the tile must be a real button with an accessible
+    // name wired to onEdit, and the save path must PUT. The hover tint on a
+    // non-interactive element stays banned.
     expect(src).not.toMatch(/hover:bg-muted\/20/);
     const ruleRow = src.slice(
       src.indexOf('automations.map('),
-      src.indexOf('automations.map(') + 900
+      src.indexOf('automations.map(') + 1200
     );
-    expect(ruleRow).not.toContain('cursor-pointer');
+    expect(ruleRow).toContain('onClick={() => props.onEdit(auto)}');
+    expect(ruleRow).toContain('aria-label={`Edit rule ${auto.name}`}');
+    expect(src).toContain('handleEditRule');
+    expect(src).toContain('updateMutation');
+    expect(src).toContain('/automations/${id}');
   });
 });
 

@@ -50,22 +50,44 @@ export function AutomationsModal({
   const [tab, setTab] = useState<Tab>('board');
   const [isAdding, setIsAdding] = useState(false);
 
-  // Rule builder state
+  // Rule builder state (shared by create and edit; edit preloads from the rule)
   const [triggerListId, setTriggerListId] = useState('');
   const [actionType, setActionType] = useState('assign_user');
   const [actionValue, setActionValue] = useState('');
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [editSnapshot, setEditSnapshot] = useState<{
+    triggerListId: string;
+    actionType: string;
+    actionValue: string;
+  } | null>(null);
 
-  const builderDirty = Boolean(triggerListId || actionValue || isAdding);
+  const closeBuilder = () => {
+    setIsAdding(false);
+    setEditingRuleId(null);
+    setEditSnapshot(null);
+    setTriggerListId('');
+    setActionValue('');
+    setActionType('assign_user');
+  };
+
+  const isEditing = editingRuleId !== null;
+  const editDirty = Boolean(
+    isEditing &&
+    editSnapshot &&
+    (triggerListId !== editSnapshot.triggerListId ||
+      actionType !== editSnapshot.actionType ||
+      actionValue !== editSnapshot.actionValue)
+  );
+  // Create: an open builder is dirty (existing collapse-first behaviour).
+  // Edit: only actual changes are dirty — a pristine prefilled edit closes
+  // straight away instead of trapping the user in a collapse step.
+  const builderDirty = isEditing ? editDirty : Boolean(triggerListId || actionValue || isAdding);
   const { requestClose, handleOpenChange } = useDialogClose({
     isOpen,
     onClose,
     // First Esc/backdrop collapses the open builder instead of losing it.
     isDirty: builderDirty,
-    onDirtyRequest: () => {
-      setIsAdding(false);
-      setTriggerListId('');
-      setActionValue('');
-    },
+    onDirtyRequest: closeBuilder,
   });
 
   const {
@@ -84,12 +106,23 @@ export function AutomationsModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['automations', boardId] });
-      setIsAdding(false);
-      setTriggerListId('');
-      setActionValue('');
+      closeBuilder();
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, 'Failed to save rule. Please try again.'));
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: unknown }) => {
+      await api.put(`/boards/${boardId}/automations/${id}`, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['automations', boardId] });
+      closeBuilder();
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to update rule. Please try again.'));
     },
   });
 
@@ -111,18 +144,51 @@ export function AutomationsModal({
     return m;
   }, [lists]);
 
-  const handleCreate = () => {
-    if (!triggerListId || !actionValue) return;
+  const buildRulePayload = () => {
     const listName = listNameById.get(triggerListId) || 'a list';
     const actionLabel = actionType === 'add_label' ? 'add label' : 'assign user';
-    createMutation.mutate({
+    return {
+      // The name encodes trigger+action, so it is regenerated on edit too —
+      // keeping the original would leave a stale name after a change.
       name: `When card moved to ${listName}, then ${actionLabel}`,
       triggerJson: { type: 'card_moved', listId: triggerListId },
       actionJson: {
         type: actionType,
         [actionType === 'add_label' ? 'labelId' : 'userId']: actionValue,
       },
-    });
+    };
+  };
+
+  const handleSave = () => {
+    if (!triggerListId || !actionValue) return;
+    if (editingRuleId) {
+      if (!editDirty) return;
+      updateMutation.mutate({ id: editingRuleId, payload: buildRulePayload() });
+    } else {
+      createMutation.mutate(buildRulePayload());
+    }
+  };
+
+  // Rule row is the edit entry point (Linear/Jira pattern): clicking a rule
+  // preloads the builder from its trigger/action and snapshots the pristine
+  // values so Save stays disabled until something actually changes.
+  const handleEditRule = (auto: any) => {
+    const prefill = {
+      triggerListId: auto?.triggerJson?.listId ?? '',
+      actionType: auto?.actionJson?.type === 'add_label' ? 'add_label' : 'assign_user',
+      actionValue: auto?.actionJson?.labelId ?? auto?.actionJson?.userId ?? '',
+    };
+    setTriggerListId(prefill.triggerListId);
+    setActionType(prefill.actionType);
+    setActionValue(prefill.actionValue);
+    setEditSnapshot(prefill);
+    setEditingRuleId(auto.id);
+    setIsAdding(true);
+  };
+
+  const openCreateBuilder = () => {
+    closeBuilder();
+    setIsAdding(true);
   };
 
   const ruleDescription = (auto: any) => {
@@ -145,7 +211,7 @@ export function AutomationsModal({
               <Button
                 size="sm"
                 variant={isAdding ? 'outline' : 'default'}
-                onClick={() => setIsAdding(!isAdding)}
+                onClick={() => (isAdding ? closeBuilder() : openCreateBuilder())}
                 className="text-xs gap-1.5 cursor-pointer shrink-0"
               >
                 {isAdding ? (
@@ -206,22 +272,25 @@ export function AutomationsModal({
               triggerListId={triggerListId}
               actionType={actionType}
               actionValue={actionValue}
-              isSaving={createMutation.isPending}
+              isSaving={createMutation.isPending || updateMutation.isPending}
               orgId={effectiveOrgId}
               currentUser={sessionUser}
+              isEditing={isEditing}
+              isPristine={isEditing && !editDirty}
+              editingRuleId={editingRuleId}
               onTriggerChange={setTriggerListId}
               onActionTypeChange={(v) => {
                 setActionType(v);
                 setActionValue('');
               }}
               onActionValueChange={setActionValue}
-              onCancelBuilder={() => {
-                setIsAdding(false);
-                setTriggerListId('');
-                setActionValue('');
+              onCancelBuilder={closeBuilder}
+              onSave={handleSave}
+              onEdit={handleEditRule}
+              onDelete={(id) => {
+                if (id === editingRuleId) closeBuilder();
+                deleteMutation.mutate(id);
               }}
-              onSave={handleCreate}
-              onDelete={(id) => deleteMutation.mutate(id)}
               describeRule={ruleDescription}
               automationsError={automationsError}
               onRetryAutomations={() => void refetchAutomations()}
@@ -262,10 +331,14 @@ function BoardRulesPanel(props: {
   onActionValueChange: (v: string) => void;
   onCancelBuilder: () => void;
   onSave: () => void;
+  onEdit: (auto: any) => void;
   onDelete: (id: string) => void;
   describeRule: (auto: any) => string;
   automationsError?: boolean;
   onRetryAutomations?: () => void;
+  isEditing?: boolean;
+  isPristine?: boolean;
+  editingRuleId?: string | null;
 }) {
   const {
     lists,
@@ -284,6 +357,9 @@ function BoardRulesPanel(props: {
     <>
       {isAdding && (
         <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-4">
+          <div className="text-xs font-bold text-foreground">
+            {props.isEditing ? 'Edit automation rule' : 'New automation rule'}
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
             <span className="font-bold text-primary shrink-0">WHEN</span>
             <span className="text-muted-foreground shrink-0">a card is moved to</span>
@@ -352,11 +428,17 @@ function BoardRulesPanel(props: {
             <Button
               size="sm"
               onClick={props.onSave}
-              disabled={!canSave}
-              title={canSave ? undefined : permissionReason('board.update')}
+              disabled={!canSave || props.isPristine}
+              title={
+                props.isPristine
+                  ? 'No changes to save yet'
+                  : canSave
+                    ? undefined
+                    : permissionReason('board.update')
+              }
               className="text-xs px-4 cursor-pointer"
             >
-              {isSaving ? 'Saving...' : 'Save Rule'}
+              {isSaving ? 'Saving...' : props.isEditing ? 'Save Changes' : 'Save Rule'}
             </Button>
           </div>
         </div>
@@ -389,9 +471,19 @@ function BoardRulesPanel(props: {
         {automations.map((auto: any) => (
           <div
             key={auto.id}
-            className="flex justify-between items-center gap-2 p-3.5 border border-border rounded-xl bg-card shadow-xs"
+            className={`flex justify-between items-center gap-2 p-3.5 border rounded-xl bg-card shadow-xs transition-colors ${
+              props.editingRuleId === auto.id
+                ? 'border-primary/60 ring-1 ring-primary/30'
+                : 'border-border hover:border-primary/40'
+            }`}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => props.onEdit(auto)}
+              aria-label={`Edit rule ${auto.name}`}
+              title="Edit rule"
+              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer rounded-lg"
+            >
               <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
                 <Zap className="h-4 w-4" />
               </div>
@@ -403,7 +495,7 @@ function BoardRulesPanel(props: {
                   {props.describeRule(auto)}
                 </span>
               </div>
-            </div>
+            </button>
             <Button
               variant="ghost"
               size="icon"
