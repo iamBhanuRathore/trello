@@ -26,6 +26,7 @@ const AdminLayout = lazy(() =>
 // Suspense below). Never static-import a page into App.tsx.
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
 const SignUp = lazy(() => import('./pages/SignUp').then((m) => ({ default: m.SignUp })));
+const SelectOrg = lazy(() => import('./pages/SelectOrg').then((m) => ({ default: m.SelectOrg })));
 const AcceptInvite = lazy(() =>
   import('./pages/AcceptInvite').then((m) => ({ default: m.AcceptInvite }))
 );
@@ -183,6 +184,7 @@ export function App() {
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<SignUp />} />
+              <Route path="/select-org" element={<SelectOrg />} />
               <Route path="/invite" element={<AcceptInvite />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/forms/:slug" element={<PublicFormView />} />

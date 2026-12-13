@@ -28,6 +28,9 @@ export async function issueTokenPair(
   isPlatformAdmin: boolean = false,
   opts: TokenPairOptions = {}
 ) {
+  if (!isPlatformAdmin && (!organizationId || organizationId.trim().length === 0)) {
+    throw httpError(400, 'Cannot issue session token without an active organization');
+  }
   const { idle, absolute } = refreshLifetimes(isPlatformAdmin);
   const nowMs = Date.now();
   // Absolute cap is set once at login and never extended; idle expiry clamps
@@ -242,19 +245,30 @@ async function assertRefreshGate(db: Database, userId: string, familyId: string)
     await burnRefreshFamily(db, familyId);
     throw httpError(403, 'Your account has been deactivated.');
   }
-  const [membership] = await db
+  const memberships = await db
     .select({
       organizationId: organizationMembers.organizationId,
       status: organizationMembers.status,
     })
     .from(organizationMembers)
-    .where(and(eq(organizationMembers.userId, user.id), isNull(organizationMembers.deletedAt)))
-    .limit(1);
-  if (membership && membership.status === 'deactivated') {
-    await burnRefreshFamily(db, familyId);
-    throw httpError(403, 'Your account in this organization has been deactivated.');
+    .where(and(eq(organizationMembers.userId, user.id), isNull(organizationMembers.deletedAt)));
+  const activeMembership = memberships.find((m) => m.status === 'active');
+  if (!activeMembership) {
+    if (memberships.some((m) => m.status === 'deactivated')) {
+      await burnRefreshFamily(db, familyId);
+      throw httpError(403, 'Your account in this organization has been deactivated.');
+    }
+    if (!user.isPlatformAdmin) {
+      await burnRefreshFamily(db, familyId);
+      throw httpError(
+        403,
+        'No active organization membership. Sign in again to create or select an organization.',
+        { code: 'NO_ACTIVE_ORGANIZATION' }
+      );
+    }
+    return { user, organizationId: '' };
   }
-  return { user, organizationId: membership?.organizationId ?? '' };
+  return { user, organizationId: activeMembership.organizationId };
 }
 
 /** Revoke every live token in a family + flag it for the JWT fast path. */

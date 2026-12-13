@@ -7,7 +7,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '../../db/schema/index';
 import type { Database } from '../../db/index';
-import { signUp, signIn, refreshTokens, signOut, getMe } from './service';
+import {
+  signUp,
+  signIn,
+  refreshTokens,
+  signOut,
+  getMe,
+  createOrganizationForOnboarding,
+} from './service';
 import { deleteTestOrg, deleteTestUser, deleteTestUserTokens } from '../../test-utils';
 import { eq } from 'drizzle-orm';
 
@@ -129,6 +136,40 @@ describe('signIn', () => {
     await expect(
       signIn(db, { email: 'nobody@test.example', password: 'SomePass1' })
     ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('throws 409 NO_ACTIVE_ORGANIZATION with onboardingToken when user has 0 active org memberships, and recovers via createOrganizationForOnboarding', async () => {
+    const created = await signUp(db, validSignUp);
+    await db
+      .delete(schema.organizationMembers)
+      .where(eq(schema.organizationMembers.userId, created.user.id));
+
+    let caught: any;
+    try {
+      await signIn(db, { email: validSignUp.email, password: validSignUp.password });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeDefined();
+    expect(caught.status).toBe(409);
+    expect(caught.details?.code).toBe('NO_ACTIVE_ORGANIZATION');
+    expect(caught.details?.onboardingToken).toBeString();
+
+    // Refresh tokens issued prior to losing membership also fail closed and burn family.
+    await expect(refreshTokens(db, created.refreshToken)).rejects.toMatchObject({ status: 403 });
+
+    const recovered = await createOrganizationForOnboarding(db, {
+      onboardingToken: caught.details.onboardingToken,
+      organizationName: 'Recovered Workspace',
+    });
+    expect(recovered.accessToken).toBeString();
+    expect(recovered.refreshToken).toBeString();
+    expect(recovered.user.organizationId).toBe(recovered.organization.id);
+    expect(recovered.user.role).toBe('org_owner');
+    expect(recovered.user.permissions).toContain('workspace.create');
+
+    await deleteTestOrg(db, recovered.organization.id);
   });
 });
 

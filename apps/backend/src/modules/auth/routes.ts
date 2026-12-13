@@ -14,6 +14,7 @@ import {
   getMyPermissions,
   getInvitationInfo,
   acceptInvitation,
+  createOrganizationForOnboarding,
   durationToMs,
   refreshLifetimes,
   httpError,
@@ -297,6 +298,34 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
         password: t.Optional(t.String()),
       }),
       detail: { summary: 'Accept organization invitation and activate membership' },
+    }
+  )
+
+  // POST /v1/auth/recover-org
+  .post(
+    '/recover-org',
+    async ({ body, set, request }) => {
+      try {
+        const result = await createOrganizationForOnboarding(db, body, refreshContext(request));
+        set.headers['Set-Cookie'] = refreshCookieHeader(
+          result.refreshToken,
+          result.user.isPlatformAdmin
+        );
+        set.status = 201;
+        return result;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        onboardingToken: t.String({ minLength: 1 }),
+        organizationName: t.String({ minLength: 2, maxLength: 120 }),
+      }),
+      detail: {
+        summary:
+          'Create recovery organization for an authenticated user without active org membership',
+      },
     }
   )
 

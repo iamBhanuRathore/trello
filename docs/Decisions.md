@@ -2148,3 +2148,16 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Installing `@microsoft/microsoft-graph-client` + `@azure/msal-node` (rejected — unnecessary bundle/dependency weight for 5 REST endpoints); single-provider connection replacing Google on connect (rejected — enterprise users commonly sync both personal Google and corporate Microsoft 365).
 
 **Consequences.** Zero database migrations required and dual-calendar syncing works concurrently once `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REDIRECT_URI`, and `CALENDAR_TOKEN_KEY` are configured.
+
+## 2026-12-14 (9) — P0-5 Step 2: Scoped Onboarding JWT + Fail-Closed Tenant `organizationId`
+
+**Context:** Returning HTTP 400/403 immediately when an authenticated user has zero active organization memberships would strand deleted-org or orphan accounts with no dashboard recovery path, whereas the prior `organizationId: ''` fallback caused `requirePermission` to guess "first active membership" or silently mint empty-org tokens.
+
+**Decision:**
+
+1. **Enforce non-empty `organizationId` on tenant JWTs while exempting `isPlatformAdmin`.** `verifyAccessToken`, `issueTokenPair`, `assertRefreshGate`, and `requirePermission` fail closed on empty/missing `organizationId` for normal users (`isPlatformAdmin !== true`), eliminating the `first-active-membership` fallback. Platform admins remain able to operate cross-tenant routes (`/v1/superadmin/*`) without an org membership, preserving `auth-status.test.ts`'s super-admin pin.
+2. **Audience-isolated `onboardingToken` (`aud: 'boardly-onboarding'`, 10m TTL) instead of an empty-org API JWT.** On valid password sign-in with zero active memberships (and zero deactivated-only conflict), `signIn` returns HTTP `409 NO_ACTIVE_ORGANIZATION` carrying a single-purpose onboarding token verified exclusively by `POST /v1/auth/recover-org`. `verifyAccessToken` rejects it on every normal API and WebSocket route, and the dashboard keeps it strictly in Zustand memory (`pendingOnboarding`, never `localStorage`).
+
+**Alternatives considered.** Issuing an ordinary JWT with `organizationId: ''` and relying on route allowlists (rejected: repeats the exact ambient empty-org token hazard); blocking login cleanly without a self-serve recovery route (rejected: leaves removed-org users locked out).
+
+**Consequences.** Regular user JWTs always carry a non-empty, server-verified active `organizationId`, and accounts removed from their only organization self-recover cleanly through `/select-org`.

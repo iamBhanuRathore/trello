@@ -18,10 +18,17 @@ interface User {
   permissions?: string[];
 }
 
+export interface PendingOnboarding {
+  onboardingToken: string;
+  email: string;
+  name: string;
+}
+
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  pendingOnboarding: PendingOnboarding | null;
   /**
    * True once the server has given a DEFINITIVE answer about the session.
    *
@@ -40,6 +47,8 @@ interface AuthState {
    * `user` once true.
    */
   authResolved: boolean;
+  setPendingOnboarding: (pending: PendingOnboarding | null) => void;
+  completeOrgRecovery: (organizationName: string) => Promise<void>;
   login: (data: { user: User; accessToken: string; refreshToken: string }) => void;
   logout: () => void;
   checkAuth: () => Promise<void>;
@@ -118,17 +127,36 @@ async function runCheckAuth(): Promise<void> {
 /** `set` is not in scope for the hoisted runCheckAuth, so route through the store. */
 const setAuthState = (partial: Partial<AuthState>): void => useAuthStore.setState(partial);
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   // A stored token is a HINT, not a verified session. Boot as unresolved so the
   // protected route waits for checkAuth instead of flashing private UI.
   isAuthenticated: false,
   isLoading: !!localStorage.getItem('boardly_access_token'),
   authResolved: !localStorage.getItem('boardly_access_token'),
+  pendingOnboarding: null,
+  setPendingOnboarding: (pendingOnboarding) => set({ pendingOnboarding }),
+  completeOrgRecovery: async (organizationName) => {
+    const pending = get().pendingOnboarding;
+    if (!pending?.onboardingToken) {
+      throw new Error('Your recovery session expired. Please sign in again.');
+    }
+    const res = await api.post('/auth/recover-org', {
+      onboardingToken: pending.onboardingToken,
+      organizationName: organizationName.trim(),
+    });
+    get().login(res.data);
+  },
   login: (data) => {
     if (data.accessToken) localStorage.setItem('boardly_access_token', data.accessToken);
     if (data.refreshToken) localStorage.setItem('boardly_refresh_token', data.refreshToken);
-    set({ user: data.user, isAuthenticated: true, isLoading: false, authResolved: true });
+    set({
+      user: data.user,
+      isAuthenticated: true,
+      isLoading: false,
+      authResolved: true,
+      pendingOnboarding: null,
+    });
     resetInFlight();
     resetSessionCaches();
     // A login payload without permissions (older/other auth flows) would
@@ -150,7 +178,13 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch {}
     localStorage.removeItem('boardly_access_token');
     localStorage.removeItem('boardly_refresh_token');
-    set({ user: null, isAuthenticated: false, isLoading: false, authResolved: true });
+    set({
+      user: null,
+      isAuthenticated: false,
+      isLoading: false,
+      authResolved: true,
+      pendingOnboarding: null,
+    });
     resetInFlight();
     resetSessionCaches();
   },

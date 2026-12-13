@@ -22,6 +22,13 @@ import { PERMISSION_ALIASES, permissionDenied } from '../lib/permissions-resolve
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET);
 const JWT_ISSUER = 'boardly';
 const JWT_AUDIENCE = 'boardly-api';
+const JWT_ONBOARDING_AUDIENCE = 'boardly-onboarding';
+
+export interface OnboardingContext {
+  userId: string;
+  email: string;
+  name: string;
+}
 
 export interface AuthContext {
   userId: string;
@@ -139,15 +146,65 @@ export async function verifyAccessToken(token: string): Promise<AuthContext> {
   if (organizationId !== undefined && typeof organizationId !== 'string') {
     throw new Error('Invalid token payload: organizationId');
   }
+  const isAdmin = isPlatformAdmin === true;
+  if (!isAdmin && (typeof organizationId !== 'string' || organizationId.trim().length === 0)) {
+    throw new Error('Invalid token payload: organizationId');
+  }
   if (sid !== undefined && (typeof sid !== 'string' || sid.length === 0)) {
     throw new Error('Invalid token payload: sid');
   }
   return {
     userId,
     organizationId: organizationId ?? '',
-    isPlatformAdmin: isPlatformAdmin === true,
+    isPlatformAdmin: isAdmin,
     ...(typeof sid === 'string' ? { sid } : {}),
   };
+}
+
+/**
+ * Signs a short-lived scoped onboarding token for authenticated users who have
+ * zero active organization memberships. Accepted only by `/v1/auth/recover-org`.
+ */
+export async function signOnboardingToken(payload: OnboardingContext): Promise<string> {
+  return new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    name: payload.name,
+    scope: 'org_recovery',
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_ONBOARDING_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime('10m')
+    .sign(JWT_SECRET);
+}
+
+/**
+ * Verifies a scoped org-recovery onboarding token. Rejects normal API tokens and
+ * expired/tampered onboarding tokens.
+ */
+export async function verifyOnboardingToken(token: string): Promise<OnboardingContext> {
+  const { payload } = await jwtVerify(token, JWT_SECRET, {
+    issuer: JWT_ISSUER,
+    audience: JWT_ONBOARDING_AUDIENCE,
+  });
+  const { userId, email, name, scope } = payload as {
+    userId?: unknown;
+    email?: unknown;
+    name?: unknown;
+    scope?: unknown;
+  };
+  if (
+    scope !== 'org_recovery' ||
+    typeof userId !== 'string' ||
+    userId.length === 0 ||
+    typeof email !== 'string' ||
+    typeof name !== 'string'
+  ) {
+    throw new Error('Invalid onboarding token payload');
+  }
+  return { userId, email, name };
 }
 
 /**
@@ -327,46 +384,17 @@ export function requirePermission(permissionKey: PermissionKey) {
       permCondition = or(...aliasKeys.map((k) => eq(permissions.key, k)));
     }
 
-    // If user.organizationId is undefined/empty, fall back to an active membership.
-    //
-    // STEP 1 (current): log-only. Picking "the first active membership" is not
-    // deterministic for multi-org users, so this grants whatever org the
-    // database happens to return first — privilege drift. It is instrumented
-    // rather than removed so we can see real traffic before turning it into a
-    // 400, which would otherwise lock out users who authenticate fine but have
-    // no active membership (see `auth-lifecycle.ts` login and
-    // `auth-tokens.ts` assertRefreshGate, both of which can mint an empty-org
-    // token). Caller inventory found no dashboard/mobile/API-key client that
-    // depends on this path, and no webhook caller reaches it (HMAC-authed).
-    let orgId: string | undefined = user.organizationId;
-    if (!orgId) {
-      const [membership] = await db
-        .select({ organizationId: organizationMembers.organizationId })
-        .from(organizationMembers)
-        .where(
-          and(
-            eq(organizationMembers.userId, user.userId),
-            isNull(organizationMembers.deletedAt),
-            eq(organizationMembers.status, 'active')
-          )
-        )
-        .limit(1);
-      orgId = membership?.organizationId;
-      logger.warn(
-        { user_id: user.userId, resolved_org_id: orgId ?? null, permissionKey },
-        'Empty-org token resolved permissions via first-active-membership fallback'
-      );
-    }
-
-    if (!orgId) {
+    // P0-5 step 2: fail closed when a tenant token omits organizationId.
+    // Accounts with zero active memberships recover via `/v1/auth/recover-org`
+    // rather than silently resolving "first active membership".
+    const activeOrgId = user.organizationId;
+    if (!activeOrgId) {
       set.status = 403;
       return {
         error: 'Forbidden — user does not belong to an active organization',
         details: { code: 'PERMISSION_DENIED', permission: permissionKey },
       };
     }
-
-    const activeOrgId = orgId;
 
     // Cached allow: 1 Redis RTT instead of a 4-table Neon join per request.
     // Denials are never cached; 60s TTL bounds stale allows after role changes.

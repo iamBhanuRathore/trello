@@ -218,19 +218,16 @@ describe('Auth derive — distinct status per failure mode', () => {
   });
 });
 
-describe('requirePermission — empty-org fallback is instrumented, not removed', () => {
-  it('still resolves permissions for an empty-org token (step 1: log-only)', async () => {
+describe('requirePermission — empty-org tokens fail closed (P0-5 step 2)', () => {
+  it('403s an empty-org non-admin token even when user has an active membership in DB', async () => {
     const t = await makeOrg('auth-emptyorg');
     const user = { userId: t.userId, organizationId: '', isPlatformAdmin: false };
 
-    // The org owner seeded by reset.ts has every permission, so the fallback
-    // path succeeds — this is the behaviour step 2 would change, pinned here so
-    // the flip is a deliberate, visible diff.
     const result = await requirePermission('org.read')({
       user,
       set: {},
     });
-    expect(result).toBeUndefined();
+    expect(result).toMatchObject({ error: expect.stringContaining('Forbidden') });
   });
 
   it('403s an empty-org token when the user has no active membership', async () => {

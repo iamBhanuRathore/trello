@@ -60,6 +60,7 @@ export function Login() {
 
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  const setPendingOnboarding = useAuthStore((state) => state.setPendingOnboarding);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   // If already authenticated, redirect immediately
@@ -83,6 +84,20 @@ export function Login() {
       login(res.data);
       navigate('/', { replace: true });
     } catch (err: any) {
+      const details = err?.response?.data?.details;
+      if (
+        err?.response?.status === 409 &&
+        details?.code === 'NO_ACTIVE_ORGANIZATION' &&
+        typeof details?.onboardingToken === 'string'
+      ) {
+        setPendingOnboarding({
+          onboardingToken: details.onboardingToken,
+          email: details.user?.email ?? signInEmail,
+          name: details.user?.name ?? '',
+        });
+        navigate('/select-org', { replace: true });
+        return;
+      }
       setError(getApiErrorMessage(err, 'Invalid email or password. Please try again.'));
     } finally {
       setIsLoading(false);
