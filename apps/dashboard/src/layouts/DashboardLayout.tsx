@@ -15,6 +15,7 @@ const AppearanceModal = lazy(() =>
 );
 import { RouteFallback } from '../components/common/RouteFallback';
 import { GlobalChatDock } from '../components/chat/GlobalChatDock';
+import { FloatingHuddleOverlay } from '../components/huddles/FloatingHuddleOverlay';
 import { KeyboardShortcutsModal } from '../components/KeyboardShortcutsModal';
 import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 import { GlobalCreateWorkspaceDialog } from '../components/workspaces';
@@ -155,7 +156,8 @@ export function DashboardLayout() {
         </div>
       </SidebarInset>
 
-      {/* Persistent Global Chat Dock */}
+      {/* Persistent Global Chat Dock & Floating Mini-Huddle Overlay */}
+      <FloatingHuddleOverlay />
       <GlobalChatDock />
 
       {/* Global Modals — mounted only when opened, each in its own chunk */}

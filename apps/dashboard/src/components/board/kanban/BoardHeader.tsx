@@ -18,6 +18,7 @@ import { api, getApiErrorMessage } from '../../../lib/api';
 import { useDialogClose } from '../../../hooks/useDialogClose';
 import { usePermissions, permissionReason } from '../../../hooks/usePermissions';
 import { PresenceAvatars, type PresenceUser } from '../PresenceAvatars';
+import { HuddleTriggerButton } from '../../huddles/HuddleTriggerButton';
 
 interface BoardHeaderProps {
   board?: {
@@ -90,7 +91,14 @@ export function BoardHeader({
         <h1 className="text-2xl font-bold">{board?.name || 'Loading...'}</h1>
         <PresenceAvatars users={presenceUsers} />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {board?.projectId && (
+          <HuddleTriggerButton
+            scope="project"
+            targetId={board.projectId}
+            title={`${board.name || 'Project'} Huddle`}
+          />
+        )}
         <span
           className="inline-flex"
           title={canCreateTask ? undefined : permissionReason('card.create')}

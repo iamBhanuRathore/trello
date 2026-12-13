@@ -2091,3 +2091,18 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Client-side `y-indexeddb` + client seeding (rejected: duplicates legacy Markdown on concurrent first open); standalone `y-websocket` server (rejected: duplicates JWT/org-membership/shutdown plumbing); server-side code execution (rejected: RCE/container-isolation overhead).
 
 **Consequences.** Multi-instance horizontal scaling of active doc rooms currently keeps `Y.Doc` rooms in-process per instance (updates broadcast via Redis Pub/Sub); sticky sessions or Redis-backed Yjs state snapshots are the clean next step if pods auto-scale across active rooms.
+
+## 2026-12-14 (4) — WebRTC Huddles: Mesh Signaling over Existing WS, `ws.data` Identity, and Listen-Only Fallback
+
+**Context:** Roadmap 4.5 adds lightweight voice/video/screen-share huddles per chat channel and project with a persistent floating mini-huddle overlay across Boards and Docs. Adding an external SFU (LiveKit/Mediasoup) would introduce separate server infrastructure and deployment dependencies.
+
+**Decision:**
+
+1. **Peer-to-peer WebRTC mesh signaled over `/v1/realtime/ws`.** `huddles.gateway.ts` handles `huddle:join|leave|media_state|signal` inside the existing authenticated WebSocket gateway, relaying SDP offers/answers and ICE candidates strictly between verified co-participants in the same room via `user:inbox:<toUserId>`. A deterministic offerer rule (`localUserId < remoteUserId`) avoids SDP glare when two peers join simultaneously.
+2. **Key socket maps by `ws.data ?? ws`.** Elysia creates a fresh `ws` wrapper instance for `open`, `message`, and `close` hooks on the same connection. Storing `WeakMap` entries by the wrapper caused `handleHuddleDisconnect` on `close` to miss the entry recorded during `message`. Normalizing via `ws.data ?? ws` keeps join, leave, and disconnect eviction consistent.
+3. **Graceful listen-only fallback on missing media devices.** `useHuddleController` requests audio lazily and falls back to muted listen-only mode with an inline status notice when `getUserMedia` is denied or no microphone exists (including headless browsers), while still supporting video, `getDisplayMedia` screen sharing, and remote stream playback.
+4. **Shell-mounted store + overlay (`DashboardLayout`).** State lives in Zustand (`useHuddleStore`) and `FloatingHuddleOverlay` renders alongside `GlobalChatDock` (`bottom-20 right-4`) so SPA navigation across Chat, Boards, and Docs preserves active calls.
+
+**Alternatives considered.** Dedicated SFU media server (deferred — unnecessary ops overhead for small team standup/triage huddles; mesh works with zero extra services and can swap behind `useHuddleController` later); modal huddle dialog (rejected — blocks navigating boards and docs during standups).
+
+**Consequences.** Zero new backend infrastructure or migrations needed. Best suited for small-to-medium agile standup huddles (up to ~6–8 active video participants); larger town-hall rooms would swap the P2P mesh in `useHuddleController` for an SFU adapter.

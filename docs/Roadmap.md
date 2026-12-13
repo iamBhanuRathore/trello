@@ -100,9 +100,9 @@ Checkable version of the Build Order from `docs/project-tech-stack.md` §5 + `do
 
 ### 4.5 Live Audio/Video Huddles & Virtual Rooms (WebRTC)
 
-- [ ] Lightweight WebRTC voice & video huddle rooms per project and channel
-- [ ] Screen sharing for agile standups, sprint reviews, and card triage
-- [ ] Floating mini-huddle overlay while navigating boards and docs
+- [x] Lightweight WebRTC voice & video huddle rooms per project and channel
+- [x] Screen sharing for agile standups, sprint reviews, and card triage
+- [x] Floating mini-huddle overlay while navigating boards and docs
 
 ### 4.6 Universal Triage Inbox & Inbound Email Integration
 

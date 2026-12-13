@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { CreateDocumentModal } from '../components/docs/CreateDocumentModal';
 import { CollaborativeDocEditor } from '../components/docs/CollaborativeDocEditor';
 import { DocPresenceBar } from '../components/docs/DocPresenceBar';
+import { HuddleTriggerButton } from '../components/huddles/HuddleTriggerButton';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { QueryError } from '../components/common/QueryError';
 import { useCollaborativeDoc } from '../hooks/useCollaborativeDoc';
@@ -212,14 +213,19 @@ export function ProjectDocs() {
           </div>
         </div>
 
-        {canUpdateProject && (
-          <Button
-            onClick={handleStartCreate}
-            className="gap-2 bg-teal-600 hover:bg-teal-700 text-white"
-          >
-            <Plus className="w-4 h-4" /> New Document
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {projectId && (
+            <HuddleTriggerButton scope="project" targetId={projectId} title="Project Huddle" />
+          )}
+          {canUpdateProject && (
+            <Button
+              onClick={handleStartCreate}
+              className="gap-2 bg-teal-600 hover:bg-teal-700 text-white"
+            >
+              <Plus className="w-4 h-4" /> New Document
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Main Grid: Sidebar Docs List & Document Viewer */}

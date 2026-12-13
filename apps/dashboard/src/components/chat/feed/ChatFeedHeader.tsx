@@ -11,6 +11,7 @@ import {
 import type { ChatChannel } from '../../../lib/chatService';
 import { PresenceBadge } from '../PresenceBadge';
 import { getInitials } from '../../../utils/avatar';
+import { HuddleTriggerButton } from '../../huddles/HuddleTriggerButton';
 
 interface ChatFeedHeaderProps {
   channel: ChatChannel;
@@ -120,6 +121,12 @@ export function ChatFeedHeader({
 
       {/* Action Controls */}
       <div className="flex items-center gap-1.5">
+        <HuddleTriggerButton
+          scope="channel"
+          targetId={channel.id}
+          title={channel.name || 'Channel Huddle'}
+          compact
+        />
         {/* WhatsApp bubbles / classic layout toggle (persisted per user) */}
         <button
           type="button"

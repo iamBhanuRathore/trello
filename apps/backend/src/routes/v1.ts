@@ -35,6 +35,7 @@ import { developerRoutes } from '../modules/developer/routes';
 import { trashRoutes } from '../modules/trash/routes';
 import { billingRoutes } from '../modules/billing/routes';
 import { chatRoutes } from '../modules/chat/routes';
+import { huddleRoutes } from '../modules/huddles/routes';
 import { mediaRoutes } from '../modules/media/routes';
 import { presenceRoutes } from '../modules/presence/routes';
 import { calendarRoutes, calendarCallbackRoutes } from '../modules/calendar/routes';
@@ -82,6 +83,7 @@ export const v1Routes = new Elysia()
   .use(realtimeRoutes)
   .use(presenceRoutes)
   .use(chatRoutes)
+  .use(huddleRoutes)
   .use(notificationRoutes)
   .use(inboxRoutes)
 

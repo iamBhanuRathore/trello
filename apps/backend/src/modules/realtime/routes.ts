@@ -18,6 +18,11 @@ import {
   type DocSocketMessage,
   type DocSubscriptionState,
 } from '../docs/docs.gateway';
+import {
+  handleHuddleSocketAction,
+  handleHuddleDisconnect,
+  type HuddleSocketMessage,
+} from '../huddles/huddles.gateway';
 import { recordUserHeartbeat, presenceTopic } from '../presence/presenceService';
 
 /** Framework-untyped WS connection bag — documented here instead of `any`. */
@@ -36,6 +41,15 @@ export interface SocketInboundMessage {
   channelId?: string;
   boardId?: string;
   docId?: string;
+  roomId?: string;
+  scope?: 'channel' | 'project';
+  targetId?: string;
+  toUserId?: string;
+  kind?: 'offer' | 'answer' | 'ice';
+  data?: unknown;
+  isMuted?: boolean;
+  isVideoOn?: boolean;
+  isScreenSharing?: boolean;
   cardId?: string;
   update?: string;
   stateVector?: string;
@@ -148,6 +162,12 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
     // 2a. Route Collaborative Docs Gateway actions (doc:join, doc:leave, doc:sync_update, doc:awareness, doc:title)
     if (typeof message.action === 'string' && message.action.startsWith('doc:')) {
       await handleDocSocketAction(ws, message as DocSocketMessage, db);
+      return;
+    }
+
+    // 2b. Route WebRTC Huddles Gateway actions (huddle:join, huddle:leave, huddle:media_state, huddle:signal)
+    if (typeof message.action === 'string' && message.action.startsWith('huddle:')) {
+      await handleHuddleSocketAction(ws, message as HuddleSocketMessage, db);
       return;
     }
 
@@ -272,6 +292,7 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
     if (userId) {
       await handlePresenceDisconnect(userId);
       await handleDocDisconnect(ws, db);
+      await handleHuddleDisconnect(ws);
 
       if (subscribedBoards) {
         for (const boardId of subscribedBoards) {
