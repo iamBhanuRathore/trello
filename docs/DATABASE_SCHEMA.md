@@ -1024,6 +1024,8 @@ export const documents = pgTable('documents', {
   title: varchar('title', { length: 255 }).notNull(),
   slug: varchar('slug', { length: 255 }).notNull(),
   content: text('content').notNull().default(''),
+  yjsState: text('yjs_state'), // base64-encoded Yjs CRDT state (nullable until first collab open)
+  yjsVersion: integer('yjs_version').notNull().default(0),
   authorId: uuid('author_id')
     .notNull()
     .references(() => users.id),

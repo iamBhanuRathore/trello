@@ -2076,3 +2076,18 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Separate `handleGitLabPush` / `handleGitLabMergeRequest` handlers (rejected: duplicates bulk link upserts, bot comments, stage moves, and inbox fan-out); GitLab OAuth repo listing on connect (out of scope for v1 — manual `owner` + `repo` + revealed webhook secret matches GitHub).
 
 **Consequences.** Any future provider (e.g. Bitbucket) only needs a route, signature/token verifier, and edge normalizer. Adding richer GitLab approval/discussion states later stays isolated to `gitlab.ts` and `handleReview`.
+
+## 2026-12-14 (3) — Collaborative CRDT Docs: Authoritative Server Yjs Room over Existing WS + Sandboxed Embeds
+
+**Context:** Roadmap 4.4 upgrades Project Docs from single-user raw Markdown to real-time multi-cursor CRDT collaboration with live card, board, diagram, and code-runner blocks. Existing documents store Markdown in `documents.content` with no binary CRDT state.
+
+**Decision:**
+
+1. **Authoritative server `Y.Doc` room (`crdt.ts`) with one-time Markdown seeding.** Clients never seed `Y.Doc` from `documents.content` locally — if two collaborators opened a legacy Markdown doc simultaneously and seeded client-side, Yjs would merge both copies into duplicate paragraphs. Instead, `DocRoomManager` loads `yjs_state` once (or converts `content` once via `seedYDocFromMarkdown`) and clients sync via Sync Step 1 / Step 2. Flushes persist both `yjs_state` (base64) and a projected Markdown `content` string so search, public API, and mobile readers remain intact.
+2. **Multiplex `doc:*` actions over `/v1/realtime/ws` + `authReady` barrier.** Rather than running a separate unauthenticated `y-websocket` port, `docs.gateway.ts` shares Boardly's JWT-authenticated WS gateway and `resolveUserPermissions` (`project.read` to join, `project.update` to edit). Because Elysia's `open(ws)` runs async DB membership checks after the TCP upgrade, `open(ws)` now exposes an `authReady` promise awaited by `message(ws)` so early `doc:join` frames never race ahead of `wsData.userId`.
+3. **Local emit + foreign Redis fan-out in `eventBus.broadcast`.** Previously `eventBus.broadcast` skipped `this.emit('broadcast', ...)` whenever Redis publish succeeded, while `onRedisBroadcast` dropped `isOwnBroadcast(instanceId)` — causing same-instance sockets to receive zero live broadcasts when Redis was connected. `eventBus.broadcast` now always emits locally for same-instance sockets while Redis Pub/Sub fans out to remote instances.
+4. **Sandboxed embeds.** Mermaid renders with `securityLevel: 'strict'` parsed via `DOMParser`. The Code Runner executes JavaScript inside a disposable `<iframe sandbox="allow-scripts">` (no `allow-same-origin`) running a Blob Web Worker with a `2000ms` timeout, blocking access to `localStorage`, cookies, JWTs, and parent DOM.
+
+**Alternatives considered.** Client-side `y-indexeddb` + client seeding (rejected: duplicates legacy Markdown on concurrent first open); standalone `y-websocket` server (rejected: duplicates JWT/org-membership/shutdown plumbing); server-side code execution (rejected: RCE/container-isolation overhead).
+
+**Consequences.** Multi-instance horizontal scaling of active doc rooms currently keeps `Y.Doc` rooms in-process per instance (updates broadcast via Redis Pub/Sub); sticky sessions or Redis-backed Yjs state snapshots are the clean next step if pods auto-scale across active rooms.

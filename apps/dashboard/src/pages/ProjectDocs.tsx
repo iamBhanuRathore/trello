@@ -1,16 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import { CreateDocumentModal } from '../components/docs/CreateDocumentModal';
+import { CollaborativeDocEditor } from '../components/docs/CollaborativeDocEditor';
+import { DocPresenceBar } from '../components/docs/DocPresenceBar';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { QueryError } from '../components/common/QueryError';
+import { useCollaborativeDoc } from '../hooks/useCollaborativeDoc';
+import { useAuthStore } from '../store/authStore';
+import { usePermissions } from '../hooks/usePermissions';
 import {
   getProjectDocs,
   getDoc,
   createDoc,
-  updateDoc,
   deleteDoc,
   linkCardToDoc,
   unlinkCardFromDoc,
@@ -19,17 +22,11 @@ import {
   BookOpen,
   Plus,
   Trash2,
-  Edit3,
-  Check,
   ArrowLeft,
   Link2,
   FileText,
   Search,
   ExternalLink,
-  Code,
-  List,
-  Heading,
-  Bold,
 } from 'lucide-react';
 import { Button } from '@boardly/ui/button';
 import { Input } from '@boardly/ui/input';
@@ -39,16 +36,18 @@ import { useDialogClose } from '../hooks/useDialogClose';
 export function ProjectDocs() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const { can } = usePermissions();
+  const canUpdateProject = can('project.update');
 
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [docTitle, setDocTitle] = useState('');
-  const [docContent, setDocContent] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLinkingCard, setIsLinkingCard] = useState(false);
   const [cardSearchQuery, setCardSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [docToDelete, setDocToDelete] = useState<{ id: string; title: string } | null>(null);
+  const titleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 1. Fetch Project Documents
   const {
@@ -77,30 +76,42 @@ export function ProjectDocs() {
     enabled: !!activeDocId,
   });
 
+  const {
+    ydoc,
+    providerShim,
+    status: collabStatus,
+    readOnly: collabReadOnly,
+    collaborators,
+    localUser,
+    emitTitleChange,
+  } = useCollaborativeDoc({
+    docId: activeDocId,
+    projectId,
+    onRemoteTitle: (title) => setDocTitle(title),
+  });
+
+  useEffect(() => {
+    if (activeDoc?.title !== undefined) {
+      setDocTitle(activeDoc.title);
+    }
+  }, [activeDoc?.id, activeDoc?.title]);
+
+  useEffect(() => {
+    return () => {
+      if (titleDebounceRef.current) clearTimeout(titleDebounceRef.current);
+    };
+  }, []);
+
   const createMutation = useMutation({
     mutationFn: (payload: { title: string; content?: string }) => createDoc(projectId!, payload),
     onSuccess: (newDoc) => {
       queryClient.invalidateQueries({ queryKey: ['projectDocs', projectId] });
       setSelectedDocId(newDoc.id);
-      setIsEditing(false);
       setIsCreateModalOpen(false);
       toast.success('Document created successfully');
     },
     onError: (err: any) => {
       toast.error(err?.response?.data?.message || 'Failed to create document');
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (payload: { title?: string; content?: string }) => updateDoc(activeDocId!, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projectDocs', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['doc', activeDocId] });
-      setIsEditing(false);
-      toast.success('Document updated successfully');
-    },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || 'Failed to update document');
     },
   });
 
@@ -145,24 +156,14 @@ export function ProjectDocs() {
     setIsCreateModalOpen(true);
   };
 
-  const handleStartEdit = () => {
-    if (activeDoc) {
-      setDocTitle(activeDoc.title);
-      setDocContent(activeDoc.content || '');
-      setIsEditing(true);
-    }
-  };
-
-  const handleSaveEdit = () => {
-    if (!docTitle.trim()) return;
-    updateMutation.mutate({
-      title: docTitle,
-      content: docContent,
-    });
-  };
-
-  const insertMarkdown = (snippet: string) => {
-    setDocContent((prev) => prev + snippet);
+  const handleTitleChange = (nextTitle: string) => {
+    setDocTitle(nextTitle);
+    if (titleDebounceRef.current) clearTimeout(titleDebounceRef.current);
+    titleDebounceRef.current = setTimeout(() => {
+      if (nextTitle.trim()) {
+        emitTitleChange(nextTitle.trim());
+      }
+    }, 600);
   };
 
   const filteredDocs = docs.filter((d: any) =>
@@ -211,12 +212,14 @@ export function ProjectDocs() {
           </div>
         </div>
 
-        <Button
-          onClick={handleStartCreate}
-          className="gap-2 bg-teal-600 hover:bg-teal-700 text-white"
-        >
-          <Plus className="w-4 h-4" /> New Document
-        </Button>
+        {canUpdateProject && (
+          <Button
+            onClick={handleStartCreate}
+            className="gap-2 bg-teal-600 hover:bg-teal-700 text-white"
+          >
+            <Plus className="w-4 h-4" /> New Document
+          </Button>
+        )}
       </div>
 
       {/* Main Grid: Sidebar Docs List & Document Viewer */}
@@ -260,7 +263,6 @@ export function ProjectDocs() {
                     key={doc.id}
                     onClick={() => {
                       setSelectedDocId(doc.id);
-                      setIsEditing(false);
                     }}
                     className={`w-full text-left p-3 rounded-xl border text-xs transition-all flex items-start gap-2.5 ${
                       isSelected
@@ -328,129 +330,63 @@ export function ProjectDocs() {
             </div>
           ) : activeDoc ? (
             <div className="space-y-6 flex-1">
-              {/* Document Header & Actions */}
+              {/* Document Header & Live Collaborator Presence */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-                {isEditing ? (
-                  <Input
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                    className="text-lg font-bold h-10 max-w-md"
-                  />
-                ) : (
-                  <div>
-                    <h2 className="text-xl font-bold tracking-tight">{activeDoc.title}</h2>
-                    <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                      slug: {activeDoc.slug} • Last updated{' '}
-                      {new Date(activeDoc.updatedAt).toLocaleString()}
-                    </p>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2">
-                  {isEditing ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setIsEditing(false)}
-                        className="text-xs"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={handleSaveEdit}
-                        disabled={updateMutation.isPending}
-                        className="gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs"
-                      >
-                        <Check className="w-3.5 h-3.5" /> Save Changes
-                      </Button>
-                    </>
+                <div className="min-w-0 flex-1 space-y-1">
+                  {canUpdateProject && !collabReadOnly ? (
+                    <Input
+                      value={docTitle}
+                      onChange={(e) => handleTitleChange(e.target.value)}
+                      onBlur={() => {
+                        if (docTitle.trim() && docTitle.trim() !== activeDoc.title) {
+                          emitTitleChange(docTitle.trim());
+                        }
+                      }}
+                      aria-label="Document title"
+                      className="text-lg font-bold h-9 max-w-md border-transparent hover:border-input focus:border-input px-2 -ml-2"
+                    />
                   ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleStartEdit}
-                        className="gap-1.5 text-xs"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Edit Document
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setDocToDelete({ id: activeDoc.id, title: activeDoc.title });
-                        }}
-                        className="text-xs text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                        title="Delete Document"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </>
+                    <h2 className="text-xl font-bold tracking-tight truncate">
+                      {docTitle || activeDoc.title}
+                    </h2>
+                  )}
+                  <p className="text-xs text-muted-foreground font-mono truncate">
+                    slug: {activeDoc.slug} • Updated{' '}
+                    {new Date(activeDoc.updatedAt).toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <DocPresenceBar
+                    collaborators={collaborators}
+                    status={collabStatus}
+                    currentUserId={currentUserId}
+                  />
+                  {canUpdateProject && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setDocToDelete({ id: activeDoc.id, title: activeDoc.title });
+                      }}
+                      className="text-xs text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      title="Delete Document"
+                      aria-label="Delete Document"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   )}
                 </div>
               </div>
 
-              {/* Document Content */}
-              {isEditing ? (
-                <div className="space-y-3">
-                  {/* Markdown Helper Toolbar */}
-                  <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-muted/40 border text-xs">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => insertMarkdown('\n\n## Section Title\n')}
-                      title="Heading"
-                    >
-                      <Heading className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => insertMarkdown('**bold text**')}
-                      title="Bold"
-                    >
-                      <Bold className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => insertMarkdown('\n- Item 1\n- Item 2\n')}
-                      title="Bullet List"
-                    >
-                      <List className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => insertMarkdown('\n```typescript\n// code here\n```\n')}
-                      title="Code Block"
-                    >
-                      <Code className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-
-                  <textarea
-                    value={docContent}
-                    onChange={(e) => setDocContent(e.target.value)}
-                    className="w-full min-h-[300px] p-4 rounded-xl bg-muted/20 border text-sm font-mono focus:ring-1 focus:ring-primary outline-none resize-y"
-                    placeholder="Write markdown specification..."
-                  />
-                </div>
-              ) : (
-                <div className="text-sm text-foreground min-h-[200px] p-2">
-                  <MarkdownRenderer content={activeDoc.content} />
-                </div>
-              )}
+              {/* Collaborative CRDT Editor */}
+              <CollaborativeDocEditor
+                docId={activeDoc.id}
+                ydoc={ydoc}
+                providerShim={providerShim}
+                localUser={localUser}
+                readOnly={!canUpdateProject || collabReadOnly}
+              />
 
               {/* Linked Cards / Tasks Section */}
               <div className="border-t pt-5 space-y-3">

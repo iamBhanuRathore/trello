@@ -94,9 +94,9 @@ Checkable version of the Build Order from `docs/project-tech-stack.md` §5 + `do
 
 ### 4.4 Real-Time Collaborative Multi-Cursor Docs (Notion / CRDT Parity)
 
-- [ ] Upgrade Project Docs with CRDT-based real-time simultaneous co-authoring (Yjs / Tiptap)
-- [ ] Live multi-user cursors, selection highlights, and presence halos in documents
-- [ ] Dynamic embeddable blocks: live interactive cards, boards, diagrams, and code runners
+- [x] Upgrade Project Docs with CRDT-based real-time simultaneous co-authoring (Yjs / Tiptap)
+- [x] Live multi-user cursors, selection highlights, and presence halos in documents
+- [x] Dynamic embeddable blocks: live interactive cards, boards, diagrams, and code runners
 
 ### 4.5 Live Audio/Video Huddles & Virtual Rooms (WebRTC)
 

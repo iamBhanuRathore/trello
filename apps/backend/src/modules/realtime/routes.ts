@@ -12,6 +12,12 @@ import {
   handlePresenceDisconnect,
   type PresenceSocketMessage,
 } from '../presence/presence.gateway';
+import {
+  handleDocSocketAction,
+  handleDocDisconnect,
+  type DocSocketMessage,
+  type DocSubscriptionState,
+} from '../docs/docs.gateway';
 import { recordUserHeartbeat, presenceTopic } from '../presence/presenceService';
 
 /** Framework-untyped WS connection bag — documented here instead of `any`. */
@@ -19,15 +25,22 @@ export interface RealtimeWsData {
   query?: { token?: string };
   userId?: string;
   organizationId?: string;
+  authReady?: Promise<void>;
   subscribedBoards?: Set<string>;
+  subscribedDocs?: Map<string, DocSubscriptionState>;
 }
 
-/** Inbound WS protocol: chat + presence gateway messages plus board actions. */
+/** Inbound WS protocol: chat, presence, and collaborative doc gateway messages plus board actions. */
 export interface SocketInboundMessage {
   action?: string;
   channelId?: string;
   boardId?: string;
+  docId?: string;
   cardId?: string;
+  update?: string;
+  stateVector?: string;
+  title?: string;
+  clientId?: number;
   isTyping?: boolean;
   status?: PresenceSocketMessage['status'];
   customStatusText?: string;
@@ -53,16 +66,23 @@ async function assertBoardAccess(boardId: string, organizationId?: string): Prom
 
 export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
   async open(ws) {
-    // Validate token
+    // Validate token. Resolve `authReady` in `finally` so any early inbound
+    // message arriving right after HTTP 101 Upgrade waits until auth completes
+    // instead of racing ahead of `wsData.userId` assignment.
     const wsData = ws.data as RealtimeWsData;
-    const token = wsData.query?.token;
-    if (!token) {
-      ws.send({ type: 'error', message: 'Missing token' });
-      ws.close();
-      return;
-    }
+    let resolveAuth!: () => void;
+    wsData.authReady = new Promise<void>((r) => {
+      resolveAuth = r;
+    });
 
     try {
+      const token = wsData.query?.token;
+      if (!token) {
+        ws.send({ type: 'error', message: 'Missing token' });
+        ws.close();
+        return;
+      }
+
       const payload = await verifyAccessToken(token);
       const organizationId = (payload as { organizationId?: string }).organizationId;
       // Same membership bar as HTTP: removed/deactivated holders can't open sockets.
@@ -77,6 +97,7 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
       wsData.userId = payload.userId;
       wsData.organizationId = organizationId;
       wsData.subscribedBoards = new Set<string>();
+      wsData.subscribedDocs = new Map<string, DocSubscriptionState>();
 
       // Personal inbox is keyed by the token's own userId — a socket can never
       // name another user's inbox.
@@ -98,12 +119,17 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
       ws.send({ type: 'error', message: 'Invalid token' });
       ws.close();
       return;
+    } finally {
+      resolveAuth();
     }
   },
   async message(ws, message: SocketInboundMessage) {
     if (!message || typeof message !== 'object') return;
 
     const wsData = ws.data as RealtimeWsData;
+    if (wsData.authReady) {
+      await wsData.authReady;
+    }
     const userId = wsData.userId;
     const subscribedBoards = wsData.subscribedBoards;
 
@@ -116,6 +142,12 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
     // 2. Route Presence Gateway actions (presence:heartbeat, presence:status_override)
     if (typeof message.action === 'string' && message.action.startsWith('presence:')) {
       await handlePresenceSocketAction(ws, message as PresenceSocketMessage, db);
+      return;
+    }
+
+    // 2a. Route Collaborative Docs Gateway actions (doc:join, doc:leave, doc:sync_update, doc:awareness, doc:title)
+    if (typeof message.action === 'string' && message.action.startsWith('doc:')) {
+      await handleDocSocketAction(ws, message as DocSocketMessage, db);
       return;
     }
 
@@ -239,6 +271,7 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
 
     if (userId) {
       await handlePresenceDisconnect(userId);
+      await handleDocDisconnect(ws, db);
 
       if (subscribedBoards) {
         for (const boardId of subscribedBoards) {

@@ -15,6 +15,7 @@ import { workerService } from './lib/workers';
 import { healthRoutes } from './modules/health/routes';
 import { applySecurityHeaders } from './lib/security-headers';
 import { setupRealtimeEventBus } from './modules/realtime/routes';
+import { docRoomManager } from './modules/docs/crdt';
 import { v1Routes } from './routes/v1';
 import { applyCorsHeaders, isAllowedOrigin, resolveOrigin } from './middleware/cors';
 import { formatErrorResponse, formatValidationError } from './lib/errors';
@@ -205,7 +206,8 @@ async function shutdown(signal: string) {
   // never ships.
   await flushSentry();
 
-  // 4. Stop background workers, then close Redis + Database client pools
+  // 4. Flush active CRDT doc rooms, stop background workers, then close Redis + DB pools
+  await docRoomManager.flushAllRooms(db).catch(() => {});
   workerService.stop();
   await Promise.allSettled([disconnectRedis(), disconnectDb()]);
 

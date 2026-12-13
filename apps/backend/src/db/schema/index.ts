@@ -1319,6 +1319,8 @@ export const documents = pgTable(
     title: varchar('title', { length: 255 }).notNull(),
     slug: varchar('slug', { length: 255 }).notNull(),
     content: text('content').notNull().default(''),
+    yjsState: text('yjs_state'),
+    yjsVersion: integer('yjs_version').notNull().default(0),
     authorId: uuid('author_id')
       .notNull()
       .references(() => users.id),

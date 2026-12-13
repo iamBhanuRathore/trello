@@ -18,6 +18,9 @@ import {
   linkCardToDocument,
   unlinkCardFromDocument,
 } from './service';
+import { docRoomManager } from './crdt';
+import { handleDocSocketAction, handleDocDisconnect } from './docs.gateway';
+import * as Y from 'yjs';
 
 const TEST_DB_URL =
   process.env['DATABASE_TEST_URL'] ??
@@ -137,6 +140,63 @@ describe('Docs & Wiki Service', () => {
     await unlinkCardFromDocument(db, orgId, docId, cardId);
     const doc = await getDocument(db, orgId, docId);
     expect(doc.linkedCards.length).toBe(0);
+  });
+
+  it('should persist Yjs CRDT state on room flush and enforce gateway org/permission isolation', async () => {
+    const crdtDoc = await createDocument(db, orgId, projectId, userId, {
+      title: 'CRDT Spec',
+      content: '# Initial Heading\n\nLegacy paragraph',
+    });
+
+    const sent: any[] = [];
+    const ownerWs = {
+      data: { userId, organizationId: orgId, subscribedDocs: new Map() },
+      send: (msg: any) => sent.push(msg),
+      subscribe: () => {},
+      unsubscribe: () => {},
+    };
+
+    await handleDocSocketAction(
+      ownerWs,
+      { action: 'doc:join', docId: crdtDoc.id, clientId: 101 },
+      db
+    );
+    const syncStep2 = sent.find((m) => m.type === 'doc:sync_step2');
+    expect(syncStep2).toBeDefined();
+    expect(syncStep2.payload.readOnly).toBe(false);
+
+    // Apply a concurrent edit from a client Y.Doc and flush to Postgres.
+    const clientDoc = new Y.Doc();
+    Y.applyUpdate(clientDoc, new Uint8Array(Buffer.from(syncStep2.payload.update, 'base64')));
+    const frag = clientDoc.getXmlFragment('default');
+    const p = new Y.XmlElement('paragraph');
+    p.insert(0, [new Y.XmlText('Live CRDT edit')]);
+    frag.insert(frag.length, [p]);
+    const updateB64 = Buffer.from(Y.encodeStateAsUpdate(clientDoc)).toString('base64');
+
+    await handleDocSocketAction(
+      ownerWs,
+      { action: 'doc:sync_update', docId: crdtDoc.id, update: updateB64, clientId: 101 },
+      db
+    );
+    await docRoomManager.flushRoom(db, crdtDoc.id);
+
+    const updated = await getDocument(db, orgId, crdtDoc.id);
+    expect(updated.content).toContain('Live CRDT edit');
+
+    // Foreign organization socket must get NOT_FOUND (tenant isolation).
+    const foreignSent: any[] = [];
+    const foreignWs = {
+      data: { userId, organizationId: '00000000-0000-0000-0000-000000000000' },
+      send: (msg: any) => foreignSent.push(msg),
+      close: () => {},
+    };
+    await handleDocSocketAction(foreignWs, { action: 'doc:join', docId: crdtDoc.id }, db);
+    expect(foreignSent.some((m) => m.type === 'error')).toBe(true);
+
+    await handleDocDisconnect(ownerWs, db);
+    clientDoc.destroy();
+    await deleteDocument(db, orgId, crdtDoc.id);
   });
 
   it('should delete a document', async () => {

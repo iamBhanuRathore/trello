@@ -10,6 +10,7 @@ import {
   boards,
   lists,
 } from '../../db/schema/index';
+import { docRoomManager } from './crdt';
 
 export function httpError(status: number, message: string): Error & { status: number } {
   const err = new Error(message) as Error & { status: number };
@@ -198,6 +199,7 @@ export async function updateDocument(
   }
   if (input.content !== undefined) {
     updates.content = input.content;
+    updates.yjsState = null;
   }
   if (input.isArchived !== undefined) {
     updates.isArchived = input.isArchived;
@@ -208,6 +210,13 @@ export async function updateDocument(
     .set(updates)
     .where(eq(documents.id, docId))
     .returning();
+
+  if (input.content !== undefined) {
+    docRoomManager.invalidateRoom(docId);
+  } else if (updated) {
+    const room = docRoomManager.getLoadedRoom(docId);
+    if (room) room.title = updated.title;
+  }
 
   return updated;
 }
@@ -222,6 +231,7 @@ export async function deleteDocument(db: Database, organizationId: string, docId
   if (!doc) throw httpError(404, 'Document not found');
 
   await db.delete(documentCards).where(eq(documentCards.documentId, docId));
+  docRoomManager.invalidateRoom(docId);
   const [deleted] = await db.delete(documents).where(eq(documents.id, docId)).returning();
 
   return deleted;
