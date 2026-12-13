@@ -2120,3 +2120,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Failing with 503 when `AI_API_KEY` is unset (rejected — breaks local/CI UX and E2E verification); introducing a new `ai_generations` audit table upfront (deferred — on-demand stateless synthesis over existing card/sprint queries ships with zero migration risk).
 
 **Consequences.** Zero database migrations needed, works 100% deterministically offline, and cleanly upgrades to Gemini or OpenAI by setting `AI_API_KEY` without code changes.
+
+## 2026-12-14 (7) — Virtual Office: Hybrid Spatial State (Ephemeral WS Coords + Persisted Org Layout) & Reused `'office'` Huddle Scope
+
+**Context:** Roadmap item "Virtual Office 2D interactive floor plan with avatar desk presence" needs instant multiplayer avatar movement, desk occupancy, status/notes, teammate waves, and frictionless entry into live audio/video conversations without maintaining a separate media stack or heavy game-engine bundle.
+
+**Decision:**
+
+1. **Normalized SVG/HTML vector floor plan (`1000×640`) over WebGL/game engines.** Rendering the architectural zones (`svg`) and desk/avatar hotspots (`button` HTML overlays with CSS transitions) inside an `aspect-[1000/640]` container keeps the dashboard bundle lean, preserves full DOM/keyboard/screen-reader accessibility (Tab/Arrow/WASD, ARIA labels on every desk and avatar), and pairs cleanly with a mobile-friendly Rooms & Desks quick-jump panel at `390px`/`820px`.
+2. **Persist layout/desk assignments in `office_layouts`, keep live coordinates ephemeral.** Custom org zones and permanent member desk pins persist in PostgreSQL (`0047_lush_steve_rogers.sql`), whereas live `(x, y)` coordinates, active desk seating, and work status notes stay in memory (`office.store.ts` keyed by `ws.data ?? ws`) with instant disconnect cleanup over `/v1/realtime/ws`. Organizations with no custom row seamlessly receive `DEFAULT_OFFICE_ZONES` and `DEFAULT_OFFICE_DESKS` automatically.
+3. **Reuse WebRTC huddles via `HuddleScope = 'office'`.** Instead of building separate WebRTC signaling for virtual office rooms, `huddles.gateway.ts` validates `office:${organizationId}:${zoneId}` against the user's verified org and spawns standard rooms inside `useHuddleStore` / `FloatingHuddleOverlay`.
+
+**Alternatives considered.** Phaser/PixiJS WebGL canvas (rejected — ~1.5 MB bundle overhead, poor screen-reader accessibility, separate mobile touch fallback needed); storing live `(x, y)` ticks in Postgres (rejected — needless write amplification for ephemeral movement).
+
+**Consequences.** Zero third-party canvas engine dependencies; virtual office calls automatically gain screen sharing, listen-only fallback, and persistent mini-huddle overlays when navigating back to boards or docs.

@@ -128,7 +128,7 @@ Checkable version of the Build Order from `docs/project-tech-stack.md` §5 + `do
 - [x] 5.7 Automation rule **editing**. Rules can be created and deleted but not modified — the rule tiles in the Automations modal had a clickable hover state and no handler, because there was no edit path to wire it to. Found during the P3-5 dead-control audit (2026-10-04); the misleading hover state was removed rather than shipping a half-built editor during a fix-only pass. Linear/Jira both make the rule row the edit entry point. — **DONE 2026-12-14:** rule tile is a real button (`aria-label="Edit rule …"`) that preloads the builder with a pristine snapshot; Save stays disabled until a field changes ("No changes to save yet"); save PUTs via the existing endpoint and regenerates the derived name; Esc on a pristine edit closes the dialog, on a dirty edit collapses the builder (existing `useDialogClose` contract). The `dead-ui.contract.test.ts` guard flipped from "tiles must not look editable" to "tile must be a real, named, wired edit button". Backend partial-update contract pinned in `automations.test.ts`. See Progress/Decisions 2026-12-14. (Unifying the legacy board modal into the project automation engine remains a separate, larger decision.)
 
 - [x] AI Copilot assistant for task summarization, sprint velocity forecasting, and PR description generation (shipped 2026-12-14)
-- [ ] Virtual Office 2D interactive floor plan with avatar desk presence
+- [x] Virtual Office 2D interactive floor plan with avatar desk presence (shipped 2026-12-14)
 - [ ] Native Desktop App packaging with Electron / Tauri (global hotkeys, tray menu)
 
 ### 2026-10-10 hardening day (Blocks 1–4, testing only — see Progress.md)

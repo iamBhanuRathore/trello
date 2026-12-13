@@ -11,6 +11,7 @@ import { eventBus } from '../../lib/event-bus';
 import { resolveUserPermissions } from '../../lib/permissions-resolver';
 import { assertActiveOrgMembership } from '../../middleware/auth';
 import { presenceTopic } from '../presence/presenceService';
+import { getOfficeLayout } from '../office/service';
 import { huddleStore } from './huddle.store';
 
 export interface HuddleSocketMessage {
@@ -83,6 +84,21 @@ async function resolveHuddleTarget(
     return { allowed: true, title: `${project.name} Huddle` };
   }
 
+  if (scope === 'office') {
+    const prefix = `${organizationId}:`;
+    if (!targetId.startsWith(prefix)) {
+      return { allowed: false, error: 'Office room does not belong to this organization' };
+    }
+    const zoneId = targetId.slice(prefix.length);
+    if (!zoneId) return { allowed: false, error: 'Missing office zone id' };
+    const layout = await getOfficeLayout(db, organizationId);
+    const zone = layout.zones.find((z) => z.id === zoneId);
+    if (!zone) {
+      return { allowed: false, error: 'Office zone not found' };
+    }
+    return { allowed: true, title: zone.name };
+  }
+
   return { allowed: false, error: 'Invalid huddle scope' };
 }
 
@@ -104,7 +120,7 @@ export async function handleHuddleSocketAction(
     case 'huddle:join': {
       const scope = message.scope;
       const targetId = message.targetId;
-      if ((scope !== 'channel' && scope !== 'project') || !targetId) return;
+      if ((scope !== 'channel' && scope !== 'project' && scope !== 'office') || !targetId) return;
 
       const active = await assertActiveOrgMembership(userId, organizationId);
       if (!active) {

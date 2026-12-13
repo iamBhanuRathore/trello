@@ -66,6 +66,7 @@ export function DashboardLayout() {
       return [{ label: 'Workspaces', to: '/' }, { label: 'Task Card' }];
     if (path.startsWith('/chat'))
       return [{ label: 'Workspaces', to: '/' }, { label: 'Chat & Collaboration' }];
+    if (path === '/office') return [{ label: 'Workspaces', to: '/' }, { label: 'Virtual Office' }];
 
     return [{ label: 'Dashboard', to: '/' }];
   };

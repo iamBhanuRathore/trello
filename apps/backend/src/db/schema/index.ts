@@ -25,6 +25,8 @@ import type {
   InboundEmailStatus,
   MediaScanStatus,
   MediaStatus,
+  OfficeDesk,
+  OfficeZone,
   SeatChangeDirection,
   SeatChangeStatus,
 } from '@boardly/shared-types';
@@ -1999,3 +2001,14 @@ export const automationRuleRuns = pgTable(
     uniqueIndex('auto_runs_rule_event_idx').on(t.ruleId, t.eventId),
   ]
 );
+
+// ─── Virtual Office 2D Floor Layouts & Desk Assignments ──────────────────────
+export const officeLayouts = pgTable('office_layouts', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  zones: jsonb('zones').$type<OfficeZone[]>().notNull(),
+  desks: jsonb('desks').$type<OfficeDesk[]>().notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps,
+});

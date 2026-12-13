@@ -49,6 +49,7 @@ import {
 import { outboundRoutes } from '../modules/integrations/outbound-routes';
 import { publicApiRoutes } from '../modules/public-api/routes';
 import { aiRoutes } from '../modules/ai/routes';
+import { officeRoutes } from '../modules/office/routes';
 
 /**
  * Aggregated /v1 domain routes.
@@ -83,6 +84,7 @@ export const v1Routes = new Elysia()
   // ── Realtime, Presence & Communication ──
   .use(realtimeRoutes)
   .use(presenceRoutes)
+  .use(officeRoutes)
   .use(chatRoutes)
   .use(huddleRoutes)
   .use(notificationRoutes)

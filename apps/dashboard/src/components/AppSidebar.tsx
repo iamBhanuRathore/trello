@@ -22,6 +22,7 @@ import { Kbd } from './ui/Kbd';
 import { formatShortcut } from '../lib/platform';
 import {
   LayoutDashboard,
+  Building2,
   CheckSquare,
   Clock,
   Bell,
@@ -504,6 +505,26 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   >
                     <Sparkles className="w-4 h-4 text-purple-500 shrink-0" />
                     {!isCollapsed && <span>Power-Ups &amp; Apps</span>}
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {/* Virtual Office */}
+              <SidebarMenuItem className={isCollapsed ? 'flex justify-center' : ''}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location.pathname === '/office'}
+                  tooltip="Virtual Office"
+                  className={
+                    isCollapsed ? 'w-8 h-8 p-0 flex items-center justify-center rounded-lg' : ''
+                  }
+                >
+                  <Link
+                    to="/office"
+                    onClick={handleNavClick}
+                    title={isCollapsed ? 'Virtual Office' : undefined}
+                  >
+                    <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
+                    {!isCollapsed && <span>Virtual Office</span>}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

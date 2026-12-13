@@ -1,4 +1,4 @@
-export type HuddleScope = 'channel' | 'project';
+export type HuddleScope = 'channel' | 'project' | 'office';
 
 export type HuddleSignalKind = 'offer' | 'answer' | 'ice';
 
@@ -25,4 +25,8 @@ export interface HuddleRoomState {
 
 export function huddleRoomId(scope: HuddleScope, targetId: string): string {
   return `${scope}:${targetId}`;
+}
+
+export function officeHuddleTargetId(organizationId: string, zoneId: string): string {
+  return `${organizationId}:${zoneId}`;
 }

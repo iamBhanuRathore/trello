@@ -23,6 +23,11 @@ import {
   handleHuddleDisconnect,
   type HuddleSocketMessage,
 } from '../huddles/huddles.gateway';
+import {
+  handleOfficeSocketAction,
+  handleOfficeDisconnect,
+  type OfficeSocketMessage,
+} from '../office/office.gateway';
 import { recordUserHeartbeat, presenceTopic } from '../presence/presenceService';
 
 /** Framework-untyped WS connection bag — documented here instead of `any`. */
@@ -42,7 +47,7 @@ export interface SocketInboundMessage {
   boardId?: string;
   docId?: string;
   roomId?: string;
-  scope?: 'channel' | 'project';
+  scope?: 'channel' | 'project' | 'office';
   targetId?: string;
   toUserId?: string;
   kind?: 'offer' | 'answer' | 'ice';
@@ -50,6 +55,11 @@ export interface SocketInboundMessage {
   isMuted?: boolean;
   isVideoOn?: boolean;
   isScreenSharing?: boolean;
+  x?: number;
+  y?: number;
+  deskId?: string | null;
+  customNote?: string;
+  message?: string;
   cardId?: string;
   update?: string;
   stateVector?: string;
@@ -168,6 +178,12 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
     // 2b. Route WebRTC Huddles Gateway actions (huddle:join, huddle:leave, huddle:media_state, huddle:signal)
     if (typeof message.action === 'string' && message.action.startsWith('huddle:')) {
       await handleHuddleSocketAction(ws, message as HuddleSocketMessage, db);
+      return;
+    }
+
+    // 2c. Route Virtual Office Gateway actions (office:join, office:move, office:sit, office:status, office:wave, office:leave)
+    if (typeof message.action === 'string' && message.action.startsWith('office:')) {
+      await handleOfficeSocketAction(ws, message as OfficeSocketMessage, db);
       return;
     }
 
@@ -293,6 +309,7 @@ export const realtimeRoutes = new Elysia({ prefix: '/realtime' }).ws('/ws', {
       await handlePresenceDisconnect(userId);
       await handleDocDisconnect(ws, db);
       await handleHuddleDisconnect(ws);
+      await handleOfficeDisconnect(ws);
 
       if (subscribedBoards) {
         for (const boardId of subscribedBoards) {

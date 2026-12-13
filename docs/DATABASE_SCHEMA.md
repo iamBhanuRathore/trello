@@ -1856,6 +1856,26 @@ repo's replay-safe migration convention).
 
 ---
 
+## 31. Virtual Office Floor Plan
+
+### `office_layouts`
+
+Per-organization persisted 2D Virtual Office floor zones and permanent desk assignments. Live avatar `(x, y)` coordinates, active desk seating, and work status live ephemerally in memory via `/v1/realtime/ws` (`office.store.ts`).
+
+```typescript
+export const officeLayouts = pgTable('office_layouts', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  zones: jsonb('zones').$type<OfficeZone[]>().notNull(),
+  desks: jsonb('desks').$type<OfficeDesk[]>().notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps,
+});
+```
+
+---
+
 ## Drizzle Config Reference
 
 ```typescript

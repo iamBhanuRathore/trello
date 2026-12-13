@@ -70,6 +70,9 @@ const Timesheets = lazy(() =>
 );
 const MyTasks = lazy(() => import('./pages/MyTasks').then((m) => ({ default: m.MyTasks })));
 const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
+const VirtualOffice = lazy(() =>
+  import('./pages/VirtualOffice').then((m) => ({ default: m.VirtualOffice }))
+);
 const Calendar = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.Calendar })));
 const IntegrationHub = lazy(() =>
   import('./pages/integrations/IntegrationsPage').then((m) => ({
@@ -210,6 +213,7 @@ export function App() {
                 <Route path="inbox" element={<Inbox />} />
                 <Route path="chat" element={<ChatPage />} />
                 <Route path="chat/:channelId" element={<ChatPage />} />
+                <Route path="office" element={<VirtualOffice />} />
                 <Route path="calendar" element={<Calendar />} />
                 <Route element={<SettingsLayout />}>
                   <Route path="profile" element={<ProfileSettings />} />
