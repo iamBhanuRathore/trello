@@ -26,6 +26,7 @@ export interface CalendarBlock {
   stageId?: string | null;
   listId?: string | null;
   googleUrl?: string | null;
+  outlookUrl?: string | null;
 }
 
 export interface CalendarDue {
@@ -58,6 +59,7 @@ export interface CalendarMilestone {
 
 export interface CalendarExternal {
   id: string;
+  provider?: 'google' | 'outlook';
   summary: string;
   start: string | null;
   end: string | null;
@@ -114,6 +116,25 @@ export const calendarService = {
     await api.delete('/calendar/google');
   },
 
+  async outlookStatus(): Promise<GoogleStatus> {
+    const res = await api.get('/calendar/outlook/status');
+    return res.data;
+  },
+
+  async outlookAuthUrl(): Promise<string> {
+    const res = await api.get('/calendar/outlook/auth-url');
+    return res.data.url;
+  },
+
+  async disconnectOutlook(): Promise<void> {
+    await api.delete('/calendar/outlook');
+  },
+
+  async pullOutlook(): Promise<{ events: CalendarExternal[] }> {
+    const res = await api.post('/calendar/outlook/sync/pull');
+    return res.data;
+  },
+
   async feed(from: string, to: string): Promise<CalendarFeed> {
     const res = await api.get('/calendar/events', { params: { from, to } });
     return res.data;
@@ -139,7 +160,15 @@ export const calendarService = {
     start?: string | null;
     end?: string | null;
     description?: string;
+    provider?: 'google' | 'outlook';
+    addOnlineMeeting?: boolean;
   }): Promise<CalendarExternal> {
+    if (payload.provider === 'outlook') {
+      const res = await api.post('/calendar/outlook/events', payload, {
+        timeout: WRITE_TIMEOUT_MS,
+      });
+      return res.data;
+    }
     const res = await api.post('/calendar/google/events', payload, {
       timeout: WRITE_TIMEOUT_MS,
     });
@@ -149,7 +178,20 @@ export const calendarService = {
   async updateExternalEvent(
     eventId: string,
     payload: { title?: string; start?: string | null; end?: string | null; addConference?: boolean }
-  ): Promise<{ success: boolean; hangoutLink?: string | null }> {
+  ): Promise<{ success?: boolean; hangoutLink?: string | null }> {
+    if (eventId.startsWith('outlook:')) {
+      const res = await api.patch(
+        `/calendar/outlook/events/${encodeURIComponent(eventId)}`,
+        {
+          title: payload.title,
+          start: payload.start,
+          end: payload.end,
+          addOnlineMeeting: payload.addConference,
+        },
+        { timeout: WRITE_TIMEOUT_MS }
+      );
+      return res.data;
+    }
     const res = await api.patch(`/calendar/google/events/${eventId}`, payload, {
       timeout: WRITE_TIMEOUT_MS,
     });
@@ -157,6 +199,12 @@ export const calendarService = {
   },
 
   async deleteExternalEvent(eventId: string): Promise<{ success: boolean }> {
+    if (eventId.startsWith('outlook:')) {
+      const res = await api.delete(`/calendar/outlook/events/${encodeURIComponent(eventId)}`, {
+        timeout: WRITE_TIMEOUT_MS,
+      });
+      return res.data;
+    }
     const res = await api.delete(`/calendar/google/events/${eventId}`, {
       timeout: WRITE_TIMEOUT_MS,
     });

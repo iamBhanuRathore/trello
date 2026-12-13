@@ -20,17 +20,42 @@ import {
 } from '../../lib/errors';
 export { httpError };
 import { updateCard } from '../cards/service';
+import { signState, verifyState, encryptToken } from './crypto';
 import {
   isGoogleConfigured,
   oauthClient,
   buildAuthUrl,
-  signState,
-  verifyState,
-  encryptToken,
   calendarClient,
   fetchGoogleEmail,
   type CalendarApi,
 } from './google';
+import {
+  OUTLOOK_PROVIDER,
+  createOutlookExternalEvent,
+  deleteOutlookExternalEvent,
+  disconnectOutlook,
+  getOutlookAuthUrlForUser,
+  handleOutlookCallback,
+  outlookConnectionStatus,
+  pullOutlookEvents,
+  pushAllScheduledOutlook,
+  pushCardToOutlook,
+  updateOutlookExternalEvent,
+} from './outlook-sync';
+
+export {
+  OUTLOOK_PROVIDER,
+  createOutlookExternalEvent,
+  deleteOutlookExternalEvent,
+  disconnectOutlook,
+  getOutlookAuthUrlForUser,
+  handleOutlookCallback,
+  outlookConnectionStatus,
+  pullOutlookEvents,
+  pushAllScheduledOutlook,
+  pushCardToOutlook,
+  updateOutlookExternalEvent,
+};
 
 // Google has no client-side default timeout — one stalled call used to hang
 // the request (and pile up on every client refetch) until it wedged the
@@ -56,6 +81,7 @@ async function withGoogleTimeout<T>(label: string, fn: () => Promise<T>): Promis
 
 export interface NormalizedExternalEvent {
   id: string;
+  provider?: 'google' | 'outlook';
   summary: string;
   start: string | null;
   end: string | null;
@@ -82,7 +108,7 @@ export async function connectionStatus(db: Database, userId: string) {
       lastError: calendarConnections.lastError,
     })
     .from(calendarConnections)
-    .where(eq(calendarConnections.userId, userId))
+    .where(and(eq(calendarConnections.userId, userId), eq(calendarConnections.provider, 'google')))
     .limit(1);
 
   return {
@@ -133,7 +159,12 @@ export async function handleGoogleCallback(db: Database, code: string, state: st
   const existing = await db
     .select()
     .from(calendarConnections)
-    .where(eq(calendarConnections.userId, identity.userId))
+    .where(
+      and(
+        eq(calendarConnections.userId, identity.userId),
+        eq(calendarConnections.provider, 'google')
+      )
+    )
     .limit(1);
 
   const values = {
@@ -168,7 +199,7 @@ export async function disconnectCalendar(db: Database, userId: string) {
   const [conn] = await db
     .select()
     .from(calendarConnections)
-    .where(eq(calendarConnections.userId, userId))
+    .where(and(eq(calendarConnections.userId, userId), eq(calendarConnections.provider, 'google')))
     .limit(1);
   if (!conn) return { success: true };
 
@@ -181,7 +212,7 @@ async function requireConnection(db: Database, userId: string) {
   const [conn] = await db
     .select()
     .from(calendarConnections)
-    .where(eq(calendarConnections.userId, userId))
+    .where(and(eq(calendarConnections.userId, userId), eq(calendarConnections.provider, 'google')))
     .limit(1);
   if (!conn) throw httpError(409, 'Google Calendar is not connected');
   return conn;
@@ -253,6 +284,7 @@ export async function pullExternalEvents(
     .filter((e: any) => e.status !== 'cancelled')
     .map((e: any) => ({
       id: String(e.id),
+      provider: 'google' as const,
       summary: String(e.summary || '(No title)'),
       start: e.start?.dateTime || e.start?.date || null,
       end: e.end?.dateTime || e.end?.date || null,
@@ -411,8 +443,44 @@ export async function pushAllScheduled(
   organizationId: string,
   clientOverride?: CalendarApi
 ): Promise<{ pushed: number; failed: number }> {
-  const conn = await requireConnection(db, userId);
+  const userConns = await db
+    .select({ id: calendarConnections.id, provider: calendarConnections.provider })
+    .from(calendarConnections)
+    .where(eq(calendarConnections.userId, userId));
 
+  if (clientOverride) {
+    const googleConn = userConns.find((c) => c.provider === 'google');
+    if (!googleConn) throw httpError(409, 'Google Calendar is not connected');
+    return pushGoogleRows(db, googleConn.id, userId, organizationId, clientOverride);
+  }
+
+  if (userConns.length === 0) {
+    throw httpError(409, 'No external calendar is connected');
+  }
+
+  let pushed = 0;
+  let failed = 0;
+  for (const conn of userConns) {
+    if (conn.provider === 'google') {
+      const res = await pushGoogleRows(db, conn.id, userId, organizationId);
+      pushed += res.pushed;
+      failed += res.failed;
+    } else if (conn.provider === OUTLOOK_PROVIDER) {
+      const res = await pushAllScheduledOutlook(db, userId, organizationId);
+      pushed += res.pushed;
+      failed += res.failed;
+    }
+  }
+  return { pushed, failed };
+}
+
+async function pushGoogleRows(
+  db: Database,
+  connId: string,
+  userId: string,
+  organizationId: string,
+  clientOverride?: CalendarApi
+): Promise<{ pushed: number; failed: number }> {
   const rows = await db
     .select({
       id: cards.id,
@@ -439,7 +507,7 @@ export async function pushAllScheduled(
   let failed = 0;
   for (const card of rows) {
     try {
-      const res = await pushCardToGoogle(db, conn.id, organizationId, card, clientOverride);
+      const res = await pushCardToGoogle(db, connId, organizationId, card, clientOverride);
       if (res.pushed) pushed++;
     } catch {
       failed++;
@@ -481,25 +549,34 @@ export async function scheduleCard(
     scheduledEnd: end,
   } as any);
 
-  // Best-effort push to the actor's own Google calendar.
-  const [conn] = await db
+  // Best-effort push to all of the actor's connected calendars (Google + Outlook).
+  const conns = await db
     .select()
     .from(calendarConnections)
     .where(eq(calendarConnections.userId, actorId))
-    .limit(1)
-    .catch(() => [null] as any);
-  if (conn) {
-    // Best-effort push: the card is already scheduled locally, so a Google
-    // failure must not fail the request. Swallowed silently, though, it left no
-    // trace at all when the OAuth token had gone stale.
-    await pushCardToGoogle(db, conn.id, organizationId, {
-      ...updated,
-      scheduledStart: start,
-      scheduledEnd: end,
-    }).catch((err: unknown) => {
+    .catch(() => [] as (typeof calendarConnections.$inferSelect)[]);
+  for (const conn of conns) {
+    const pushPromise =
+      conn.provider === OUTLOOK_PROVIDER
+        ? pushCardToOutlook(db, conn.id, organizationId, {
+            ...updated,
+            scheduledStart: start,
+            scheduledEnd: end,
+          })
+        : pushCardToGoogle(db, conn.id, organizationId, {
+            ...updated,
+            scheduledStart: start,
+            scheduledEnd: end,
+          });
+    await pushPromise.catch((err: unknown) => {
       logger.warn(
-        { err: errorMessage(err), card_id: cardId, calendar_connection_id: conn.id },
-        'Best-effort Google Calendar push failed'
+        {
+          err: errorMessage(err),
+          card_id: cardId,
+          calendar_connection_id: conn.id,
+          provider: conn.provider,
+        },
+        'Best-effort Calendar push failed'
       );
     });
   }
@@ -775,24 +852,32 @@ export async function getCalendarFeed(
     )
     .limit(500);
 
-  // Pushed-event URLs for the user's own connections (Open-in-Google).
+  // Pushed-event URLs for the user's own connections (Open-in-Google / Open-in-Outlook).
   const userConns = await db
-    .select({ id: calendarConnections.id })
+    .select({ id: calendarConnections.id, provider: calendarConnections.provider })
     .from(calendarConnections)
     .where(eq(calendarConnections.userId, userId));
   const connIds = userConns.map((c) => c.id);
-  let pushedUrls = new Map<string, string>();
+  const providerByConnId = new Map(userConns.map((c) => [c.id, c.provider]));
+  const pushedGoogleUrls = new Map<string, string>();
+  const pushedOutlookUrls = new Map<string, string>();
   if (connIds.length > 0) {
     const linkRows = await db
       .select({
         cardId: calendarEventLinks.cardId,
+        connectionId: calendarEventLinks.connectionId,
         htmlUrl: calendarEventLinks.htmlUrl,
       })
       .from(calendarEventLinks)
       .where(inArray(calendarEventLinks.connectionId, connIds));
-    pushedUrls = new Map(
-      linkRows.filter((r) => r.htmlUrl).map((r) => [r.cardId, r.htmlUrl as string])
-    );
+    for (const r of linkRows) {
+      if (!r.htmlUrl) continue;
+      if (providerByConnId.get(r.connectionId) === OUTLOOK_PROVIDER) {
+        pushedOutlookUrls.set(r.cardId, r.htmlUrl);
+      } else {
+        pushedGoogleUrls.set(r.cardId, r.htmlUrl);
+      }
+    }
   }
 
   const blocks = myCards
@@ -806,7 +891,8 @@ export async function getCalendarFeed(
       end: c.scheduledEnd,
       stageId: c.stageId,
       listId: c.listId,
-      googleUrl: pushedUrls.get(c.id) || null,
+      googleUrl: pushedGoogleUrls.get(c.id) || null,
+      outlookUrl: pushedOutlookUrls.get(c.id) || null,
     }));
 
   const dueDates = myCards
@@ -884,18 +970,35 @@ export async function getCalendarFeed(
       projectId: p.projectId,
     }));
 
-  let external: NormalizedExternalEvent[] = [];
-  let externalError: string | null = null;
-  try {
-    ({ events: external } = await pullExternalEvents(
-      db,
-      userId,
-      { from: from.toISOString(), to: to.toISOString() },
-      clientOverride
-    ));
-  } catch (err: unknown) {
-    // No connection (409) simply means Google overlay is off; other errors surface.
-    if (errorStatus(err) !== 409) externalError = errorMessage(err, 'Google pull failed');
+  const external: NormalizedExternalEvent[] = [];
+  const externalErrors: string[] = [];
+  const hasGoogle = userConns.some((c) => c.provider === 'google');
+  const hasOutlook = userConns.some((c) => c.provider === OUTLOOK_PROVIDER);
+
+  if (hasGoogle || clientOverride) {
+    try {
+      const gRes = await pullExternalEvents(
+        db,
+        userId,
+        { from: from.toISOString(), to: to.toISOString() },
+        clientOverride
+      );
+      external.push(...gRes.events);
+    } catch (err: unknown) {
+      if (errorStatus(err) !== 409) externalErrors.push(errorMessage(err, 'Google pull failed'));
+    }
+  }
+
+  if (hasOutlook && !clientOverride) {
+    try {
+      const oRes = await pullOutlookEvents(db, userId, {
+        from: from.toISOString(),
+        to: to.toISOString(),
+      });
+      external.push(...oRes.events);
+    } catch (err: unknown) {
+      if (errorStatus(err) !== 409) externalErrors.push(errorMessage(err, 'Outlook pull failed'));
+    }
   }
 
   return {
@@ -905,6 +1008,6 @@ export async function getCalendarFeed(
     sprints: sprintsOverlay,
     milestones,
     external,
-    externalError,
+    externalError: externalErrors.length > 0 ? externalErrors.join(' · ') : null,
   };
 }

@@ -21,6 +21,11 @@ import {
   createExternalEvent,
   updateExternalEvent,
   deleteExternalEvent,
+  outlookConnectionStatus,
+  pullOutlookEvents,
+  pushCardToOutlook,
+  disconnectOutlook,
+  OUTLOOK_PROVIDER,
 } from './service';
 
 const TEST_DB_URL =
@@ -507,5 +512,96 @@ describe('Google event writes (fake client)', () => {
     expect(last.requestBody.conferenceData.createRequest.conferenceSolutionKey.type).toBe(
       'hangoutsMeet'
     );
+  });
+
+  it('maintains separate Google and Outlook connections and links per user', async () => {
+    const { user, organization } = await setupConnected();
+    await db.insert(schema.calendarConnections).values({
+      organizationId: organization.id,
+      userId: user.id,
+      provider: OUTLOOK_PROVIDER,
+      email: 'alex@contoso.com',
+      refreshToken: encryptToken('ms-rt-1'),
+      calendarId: 'primary',
+    });
+
+    const outStatus = await outlookConnectionStatus(db, user.id);
+    expect(outStatus.connected).toBe(true);
+    expect(outStatus.connection?.email).toBe('alex@contoso.com');
+
+    const mockOutlookClient = {
+      async listCalendarView() {
+        return {
+          items: [
+            {
+              id: 'ms-ev-1',
+              subject: 'Teams Sync',
+              start: { dateTime: '2026-09-25T15:00:00', timeZone: 'UTC' },
+              end: { dateTime: '2026-09-25T16:00:00', timeZone: 'UTC' },
+              onlineMeeting: { joinUrl: 'https://teams.microsoft.com/l/meetup-join/xyz' },
+            },
+          ],
+          nextDeltaLink: 'delta-ms-1',
+        };
+      },
+      async createEvent() {
+        return { id: 'ms-pushed-1', webLink: 'https://outlook.office.com/ms-pushed-1' };
+      },
+      async patchEvent() {
+        return { id: 'ms-pushed-1', webLink: 'https://outlook.office.com/ms-pushed-1' };
+      },
+      async deleteEvent() {},
+    };
+
+    const pulled = await pullOutlookEvents(db, user.id, {}, mockOutlookClient);
+    expect(pulled.events[0]!.provider).toBe('outlook');
+    expect(pulled.events[0]!.hangoutLink).toBe('https://teams.microsoft.com/l/meetup-join/xyz');
+
+    const ws = await createWorkspace(db, { organizationId: organization.id, name: 'Dual WS' });
+    const proj = await createProject(db, {
+      organizationId: organization.id,
+      workspaceId: ws!.id,
+      name: 'Dual P',
+    });
+    const board = await createBoard(db, {
+      organizationId: organization.id,
+      projectId: proj!.id,
+      name: 'Dual B',
+    });
+    const list = await createList(db, organization.id, { boardId: board!.id, name: 'To Do' });
+    const card = await createCard(db, organization.id, {
+      listId: list!.id,
+      title: 'Dual Calendar Card',
+      assigneeId: user.id,
+      actorId: user.id,
+    });
+    await scheduleCard(db, card!.id, organization.id, user.id, {
+      start: '2026-09-25T10:00:00Z',
+      end: '2026-09-25T11:00:00Z',
+    });
+
+    await pushCardToOutlook(
+      db,
+      outStatus.connection!.id,
+      organization.id,
+      {
+        id: card!.id,
+        key: card!.key,
+        title: 'Dual Calendar Card',
+        scheduledStart: '2026-09-25T10:00:00Z',
+        scheduledEnd: '2026-09-25T11:00:00Z',
+      },
+      mockOutlookClient
+    );
+
+    await disconnectOutlook(db, user.id);
+    const afterDisconnect = await outlookConnectionStatus(db, user.id);
+    expect(afterDisconnect.connected).toBe(false);
+    // Google connection remains untouched
+    const [remainingGoogle] = await db
+      .select()
+      .from(schema.calendarConnections)
+      .where(eq(schema.calendarConnections.userId, user.id));
+    expect(remainingGoogle?.provider).toBe('google');
   });
 });

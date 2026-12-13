@@ -8,6 +8,7 @@ export interface QuickCreateValue {
   mode: 'meeting' | 'task';
   title: string;
   taskId?: string;
+  provider?: 'google' | 'outlook';
 }
 
 export const QuickCreatePopover: React.FC<{
@@ -15,11 +16,25 @@ export const QuickCreatePopover: React.FC<{
   slotLabel: string;
   unscheduled: UnscheduledTask[];
   googleConnected: boolean;
+  outlookConnected?: boolean;
   isWorking: boolean;
   onClose: () => void;
   onConfirm: (value: QuickCreateValue) => void;
-}> = ({ anchor, slotLabel, unscheduled, googleConnected, isWorking, onClose, onConfirm }) => {
-  const [mode, setMode] = useState<'meeting' | 'task'>(googleConnected ? 'meeting' : 'task');
+}> = ({
+  anchor,
+  slotLabel,
+  unscheduled,
+  googleConnected,
+  outlookConnected = false,
+  isWorking,
+  onClose,
+  onConfirm,
+}) => {
+  const anyCalendarConnected = googleConnected || outlookConnected;
+  const [mode, setMode] = useState<'meeting' | 'task'>(anyCalendarConnected ? 'meeting' : 'task');
+  const [provider, setProvider] = useState<'google' | 'outlook'>(
+    googleConnected ? 'google' : 'outlook'
+  );
   const [title, setTitle] = useState('');
   const [taskSearch, setTaskSearch] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -61,7 +76,7 @@ export const QuickCreatePopover: React.FC<{
 
   const confirm = () => {
     if (!canConfirm) return;
-    if (mode === 'meeting') onConfirm({ mode, title: title.trim() });
+    if (mode === 'meeting') onConfirm({ mode, title: title.trim(), provider });
     else onConfirm({ mode, title: '', taskId: selectedTaskId! });
   };
 
@@ -88,7 +103,7 @@ export const QuickCreatePopover: React.FC<{
       <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-muted/50 border border-border">
         {(
           [
-            { id: 'meeting', label: 'Meeting', icon: Video, disabled: !googleConnected },
+            { id: 'meeting', label: 'Meeting', icon: Video, disabled: !anyCalendarConnected },
             { id: 'task', label: 'Task block', icon: CheckSquare, disabled: false },
           ] as const
         ).map((m) => (
@@ -97,7 +112,7 @@ export const QuickCreatePopover: React.FC<{
             type="button"
             disabled={m.disabled}
             onClick={() => setMode(m.id)}
-            title={m.disabled ? 'Connect Google Calendar first' : undefined}
+            title={m.disabled ? 'Connect Google or Outlook Calendar first' : undefined}
             className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               mode === m.id
                 ? 'bg-background shadow-xs text-foreground'
@@ -111,16 +126,36 @@ export const QuickCreatePopover: React.FC<{
       </div>
 
       {mode === 'meeting' ? (
-        <input
-          ref={inputRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') confirm();
-          }}
-          placeholder="Meeting title (Enter to create)"
-          className="w-full h-10 px-3 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:border-primary placeholder:text-muted-foreground"
-        />
+        <div className="space-y-2">
+          {googleConnected && outlookConnected && (
+            <div className="flex items-center gap-1 text-[11px]">
+              {(['google', 'outlook'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setProvider(p)}
+                  className={`flex-1 py-1 rounded-lg border capitalize font-semibold cursor-pointer ${
+                    provider === p
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {p === 'outlook' ? 'Outlook / Teams' : 'Google / Meet'}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') confirm();
+            }}
+            placeholder="Meeting title (Enter to create)"
+            className="w-full h-10 px-3 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:border-primary placeholder:text-muted-foreground"
+          />
+        </div>
       ) : (
         <div className="space-y-2">
           <input

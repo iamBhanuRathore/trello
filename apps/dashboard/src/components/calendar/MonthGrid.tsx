@@ -18,6 +18,7 @@ interface MonthGridProps {
       start: string;
       end?: string | null;
       googleUrl?: string | null;
+      outlookUrl?: string | null;
     },
     anchor: { x: number; y: number }
   ) => void;

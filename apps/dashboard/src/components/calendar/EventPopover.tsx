@@ -25,6 +25,7 @@ export type CalendarSelection =
       start: string;
       end?: string | null;
       googleUrl?: string | null;
+      outlookUrl?: string | null;
     }
   | { kind: 'external'; event: CalendarExternal };
 
@@ -167,7 +168,11 @@ export const EventPopover: React.FC<{
               : 'bg-muted text-muted-foreground'
           }`}
         >
-          {selection.kind === 'task' ? 'Boardly task' : 'Google Calendar'}
+          {selection.kind === 'task'
+            ? 'Boardly task'
+            : selection.event.provider === 'outlook'
+              ? 'Outlook Calendar'
+              : 'Google Calendar'}
         </span>
       </div>
 
@@ -234,6 +239,17 @@ export const EventPopover: React.FC<{
                 Google
               </a>
             )}
+            {selection.outlookUrl && (
+              <a
+                href={selection.outlookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Outlook
+              </a>
+            )}
             <button
               type="button"
               onClick={() => onUnscheduleTask(selection.id)}
@@ -253,7 +269,7 @@ export const EventPopover: React.FC<{
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90"
               >
                 <Video className="w-3.5 h-3.5" />
-                Join Meet
+                {selection.event.provider === 'outlook' ? 'Join Teams' : 'Join Meet'}
               </a>
             ) : (
               <button
@@ -263,7 +279,7 @@ export const EventPopover: React.FC<{
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Meet link
+                {selection.event.provider === 'outlook' ? 'Add Teams link' : 'Add Meet link'}
               </button>
             )}
             {selection.event.htmlLink && (
@@ -274,7 +290,7 @@ export const EventPopover: React.FC<{
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Open in Google
+                {selection.event.provider === 'outlook' ? 'Open in Outlook' : 'Open in Google'}
               </a>
             )}
             <button

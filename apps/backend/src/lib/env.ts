@@ -79,6 +79,11 @@ export const baseEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().optional(),
   CALENDAR_TOKEN_KEY: z.string().optional(),
+  // Microsoft Outlook Calendar sync (Microsoft Graph API — optional at dev time).
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_REDIRECT_URI: z.string().optional(),
+  MICROSOFT_TENANT_ID: z.string().default('common'),
   // Dedicated AES-GCM key for Integration Hub secrets (inbound tokens,
   // outbound auth/data config). Falls back to CALENDAR_TOKEN_KEY in dev.
   INTEGRATION_SECRET_KEY: z.string().optional(),

@@ -187,6 +187,7 @@ export async function assertActiveOrgMembership(userId: string, orgId: string): 
 const PUBLIC_PATH_PREFIXES = [
   '/v1/invite/',
   '/v1/calendar/google/callback',
+  '/v1/calendar/outlook/callback',
   '/v1/git/webhooks/',
   '/v1/inbound/email',
   // Realtime WebSocket: browsers can't send Authorization headers on the

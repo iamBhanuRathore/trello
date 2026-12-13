@@ -2134,3 +2134,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Phaser/PixiJS WebGL canvas (rejected — ~1.5 MB bundle overhead, poor screen-reader accessibility, separate mobile touch fallback needed); storing live `(x, y)` ticks in Postgres (rejected — needless write amplification for ephemeral movement).
 
 **Consequences.** Zero third-party canvas engine dependencies; virtual office calls automatically gain screen sharing, listen-only fallback, and persistent mini-huddle overlays when navigating back to boards or docs.
+
+## 2026-12-14 (8) — Microsoft Outlook 2-Way Sync: Native Graph Fetch Client, Shared Crypto, and Provider-Scoped Queries
+
+**Context:** Roadmap 4.1 left 2-way Microsoft Outlook synchronization deferred behind Google Calendar. Adding an external `@microsoft/microsoft-graph-client` SDK introduces extra runtime dependencies, while `calendar/service.ts` was already 910 lines and queried `calendar_connections` solely by `user_id`.
+
+**Decision:**
+
+1. **Zero-SDK Microsoft Graph v1.0 REST + OAuth2 client (`outlook.ts`).** Using `fetch` with `AbortSignal.timeout(15000)` and explicit `Prefer: outlook.timezone="UTC"` headers covers `/v1/me/calendarView/delta`, `/v1/me/events`, Teams `isOnlineMeeting` creation, and Microsoft's rotating refresh tokens cleanly behind a testable `OutlookGraphApi` interface.
+2. **Reuse `calendar_connections` + `calendar_event_links` with zero DB migration.** Filtering every query by `and(eq(calendarConnections.userId, ...), eq(calendarConnections.provider, ...))` lets one user link both Google and Outlook concurrently without collision, attaching distinct `googleUrl` and `outlookUrl` links per task block.
+3. **Separate `outlook-sync.ts` and shared `crypto.ts`.** Respects `AGENTS.md` §10 by extracting HMAC state & AES-256-GCM encryption into `crypto.ts` and isolating Microsoft sync orchestration into `outlook-sync.ts` rather than swelling `service.ts`.
+
+**Alternatives considered.** Installing `@microsoft/microsoft-graph-client` + `@azure/msal-node` (rejected — unnecessary bundle/dependency weight for 5 REST endpoints); single-provider connection replacing Google on connect (rejected — enterprise users commonly sync both personal Google and corporate Microsoft 365).
+
+**Consequences.** Zero database migrations required and dual-calendar syncing works concurrently once `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REDIRECT_URI`, and `CALENDAR_TOKEN_KEY` are configured.

@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, Clock, Flag, Zap, MousePointerClick } from 'lucide-react';
 import { GoogleSyncBadge } from './GoogleSyncBadge';
+import { OutlookSyncBadge } from './OutlookSyncBadge';
+import type { GoogleStatus } from '../../lib/calendarService';
 import type { CalendarView } from './types';
 
 interface CalendarHeaderProps {
@@ -8,7 +10,8 @@ interface CalendarHeaderProps {
   title: string;
   isFeedFetching: boolean;
   placeTask?: { title: string } | null;
-  googleStatus?: { configured: boolean; connected: boolean; connection?: any };
+  googleStatus?: GoogleStatus;
+  outlookStatus?: GoogleStatus;
   unscheduledCount: number;
   sprints?: Array<{ id: string; name: string; start: string; end: string }>;
   milestones?: Array<{ id: string; name: string; start: string; end: string }>;
@@ -20,6 +23,10 @@ interface CalendarHeaderProps {
   onDisconnectGoogle: () => void;
   onSyncGoogle: () => void;
   isSyncingGoogle: boolean;
+  onConnectOutlook: () => void;
+  onDisconnectOutlook: () => void;
+  onSyncOutlook: () => void;
+  isSyncingOutlook: boolean;
 }
 
 export function CalendarHeader({
@@ -28,6 +35,7 @@ export function CalendarHeader({
   isFeedFetching,
   placeTask,
   googleStatus,
+  outlookStatus,
   unscheduledCount,
   sprints = [],
   milestones = [],
@@ -39,6 +47,10 @@ export function CalendarHeader({
   onDisconnectGoogle,
   onSyncGoogle,
   isSyncingGoogle,
+  onConnectOutlook,
+  onDisconnectOutlook,
+  onSyncOutlook,
+  isSyncingOutlook,
 }: CalendarHeaderProps) {
   return (
     <>
@@ -99,7 +111,7 @@ export function CalendarHeader({
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {placeTask && (
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px] font-semibold animate-pulse">
               <MousePointerClick className="w-3 h-3" />
@@ -112,6 +124,13 @@ export function CalendarHeader({
             onDisconnect={onDisconnectGoogle}
             onSync={onSyncGoogle}
             isSyncing={isSyncingGoogle}
+          />
+          <OutlookSyncBadge
+            outlookStatus={outlookStatus}
+            onConnect={onConnectOutlook}
+            onDisconnect={onDisconnectOutlook}
+            onSync={onSyncOutlook}
+            isSyncing={isSyncingOutlook}
           />
           <button
             type="button"

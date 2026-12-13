@@ -82,9 +82,16 @@ export function Calendar() {
     staleTime: 60000,
   });
 
-  // OAuth redirect feedback (?connected=1 / ?error=…)
+  const { data: outlookStatus, refetch: refetchOutlookStatus } = useQuery({
+    queryKey: ['calendar', 'outlook-status'],
+    queryFn: () => calendarService.outlookStatus(),
+    staleTime: 60000,
+  });
+
+  // OAuth redirect feedback (?connected=1 / ?outlook=connected / ?error=…)
   useEffect(() => {
     const connected = searchParams.get('connected');
+    const outlook = searchParams.get('outlook');
     const error = searchParams.get('error');
     if (connected) {
       toast.success('Google Calendar connected');
@@ -92,8 +99,14 @@ export function Calendar() {
       queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
       searchParams.delete('connected');
       setSearchParams(searchParams, { replace: true });
+    } else if (outlook === 'connected') {
+      toast.success('Microsoft Outlook Calendar connected');
+      refetchOutlookStatus();
+      queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
+      searchParams.delete('outlook');
+      setSearchParams(searchParams, { replace: true });
     } else if (error) {
-      toast.error(`Google connect failed: ${error}`);
+      toast.error(`Calendar connect failed: ${error}`);
       searchParams.delete('error');
       setSearchParams(searchParams, { replace: true });
     }
@@ -180,9 +193,10 @@ export function Calendar() {
       return { pullCount: pull.events.length, ...push };
     },
     onSuccess: (r) => {
-      toast.success(`Synced — ${r.pullCount} Google events, ${r.pushed} tasks pushed`);
+      toast.success(`Synced — ${r.pullCount} external events, ${r.pushed} tasks pushed`);
       queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
       refetchStatus();
+      refetchOutlookStatus();
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || err.message || 'Sync failed');
@@ -194,10 +208,18 @@ export function Calendar() {
   };
 
   const createExternalMutation = useMutation({
-    mutationFn: (payload: { title: string; start: string; end: string }) =>
-      calendarService.createExternalEvent(payload),
-    onSuccess: () => {
-      toast.success('Meeting created on Google Calendar');
+    mutationFn: (payload: {
+      title: string;
+      start: string;
+      end: string;
+      provider?: 'google' | 'outlook';
+    }) => calendarService.createExternalEvent(payload),
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.provider === 'outlook'
+          ? 'Meeting created on Outlook Calendar'
+          : 'Meeting created on Google Calendar'
+      );
       setCreateDraft(null);
       invalidateFeed();
     },
@@ -277,6 +299,7 @@ export function Calendar() {
         title: value.title,
         start: toISO(start),
         end: toISO(new Date(start.getTime() + 60 * 60_000)),
+        provider: value.provider,
       });
     } else if (value.taskId) {
       const start = atTime(createDraft.day, createDraft.mins);
@@ -305,6 +328,25 @@ export function Calendar() {
       queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to disconnect');
+    }
+  };
+
+  const connectOutlook = async () => {
+    try {
+      window.location.href = await calendarService.outlookAuthUrl();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || 'Outlook sync is not configured');
+    }
+  };
+
+  const disconnectOutlook = async () => {
+    try {
+      await calendarService.disconnectOutlook();
+      toast.success('Microsoft Outlook Calendar disconnected');
+      refetchOutlookStatus();
+      queryClient.invalidateQueries({ queryKey: ['calendar', 'feed'] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to disconnect Outlook');
     }
   };
 
@@ -353,6 +395,7 @@ export function Calendar() {
         isFeedFetching={isFeedFetching}
         placeTask={placeTask}
         googleStatus={googleStatus}
+        outlookStatus={outlookStatus}
         unscheduledCount={feed?.unscheduled.length || 0}
         sprints={feed?.sprints}
         milestones={feed?.milestones}
@@ -364,6 +407,10 @@ export function Calendar() {
         onDisconnectGoogle={disconnectGoogle}
         onSyncGoogle={() => syncMutation.mutate()}
         isSyncingGoogle={syncMutation.isPending}
+        onConnectOutlook={connectOutlook}
+        onDisconnectOutlook={disconnectOutlook}
+        onSyncOutlook={() => syncMutation.mutate()}
+        isSyncingOutlook={syncMutation.isPending}
       />
 
       <div className="flex flex-1 min-h-0">
@@ -394,6 +441,7 @@ export function Calendar() {
                     start: block.start,
                     end: block.end,
                     googleUrl: block.googleUrl || null,
+                    outlookUrl: block.outlookUrl || null,
                   },
                   anchor,
                 })
@@ -443,6 +491,7 @@ export function Calendar() {
                     start: block.start,
                     end: block.end,
                     googleUrl: block.googleUrl || null,
+                    outlookUrl: block.outlookUrl || null,
                   },
                   anchor,
                 })
@@ -538,6 +587,7 @@ export function Calendar() {
           slotLabel={format(atTime(createDraft.day, createDraft.mins), 'EEE, MMM d · h:mm a')}
           unscheduled={feed?.unscheduled || []}
           googleConnected={!!googleStatus?.connected}
+          outlookConnected={!!outlookStatus?.connected}
           isWorking={createExternalMutation.isPending || scheduleMutation.isPending}
           onClose={() => setCreateDraft(null)}
           onConfirm={handleQuickCreate}
