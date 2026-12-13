@@ -12,6 +12,7 @@ import type {
   CardAccessStatus,
   GitLinkKind,
   GitLinkState,
+  GitProvider,
   InboundEmailStatus,
   MediaScanStatus,
   MediaStatus,
@@ -37,6 +38,15 @@ acceptMedia(
   'ready',
   // @ts-expect-error 'cleen' is not a MediaScanStatus
   'cleen'
+);
+
+function acceptGitProvider(provider: GitProvider): void {
+  void provider;
+}
+acceptGitProvider('gitlab');
+acceptGitProvider(
+  // @ts-expect-error 'bitbucket' is not a GitProvider
+  'bitbucket'
 );
 
 function acceptGit(kind: GitLinkKind, state: GitLinkState): void {

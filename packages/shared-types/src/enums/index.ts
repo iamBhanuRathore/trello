@@ -192,6 +192,13 @@ export const MediaScanStatusValues: readonly MediaScanStatus[] = [
 // State covers commit links (pushed), PR lifecycle (open/merged/closed/updated)
 // and PR review outcomes persisted over the link (approved/changes_requested/
 // commented). Inbox triage filters on ['open', 'changes_requested'].
+export const GitProvider = {
+  GitHub: 'github',
+  GitLab: 'gitlab',
+} as const;
+export type GitProvider = (typeof GitProvider)[keyof typeof GitProvider];
+export const GitProviderValues: readonly GitProvider[] = [GitProvider.GitHub, GitProvider.GitLab];
+
 export const GitLinkKind = {
   Commit: 'commit',
   PR: 'pr',

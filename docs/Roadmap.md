@@ -90,7 +90,7 @@ Checkable version of the Build Order from `docs/project-tech-stack.md` §5 + `do
 - [x] Auto-link branches, commits, and Pull Requests to ticket keys (e.g. `BCW-12`)
 - [x] Automated card movement on PR events (Opened → In Review, Merged → Done)
 - [x] Card PR review status badges and branch creation CLI/copy helper
-- [ ] GitLab support (same webhook pattern — provider extension point ready)
+- [x] GitLab support (same webhook pattern — provider extension point ready)
 
 ### 4.4 Real-Time Collaborative Multi-Cursor Docs (Notion / CRDT Parity)
 

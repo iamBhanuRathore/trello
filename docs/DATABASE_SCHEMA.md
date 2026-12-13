@@ -1594,7 +1594,7 @@ export const gitRepositories = pgTable('git_repositories', {
     .notNull()
     .references(() => organizations.id),
   projectId: uuid('project_id').references(() => projects.id),
-  provider: varchar('provider', { length: 32 }).notNull().default('github'),
+  provider: varchar('provider', { length: 16 }).notNull().default('github'), // 'github' | 'gitlab'
   owner: varchar('owner', { length: 255 }),
   repo: varchar('repo', { length: 255 }),
   webhookSecret: text('webhook_secret').notNull(),
@@ -1605,6 +1605,15 @@ export const gitRepositories = pgTable('git_repositories', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
 });
+
+// Unique per tenant+provider: the same owner/repo path may be linked once on
+// GitHub and once on GitLab within one organization.
+uniqueIndex('git_repos_org_provider_owner_repo_idx').on(
+  t.organizationId,
+  t.provider,
+  t.owner,
+  t.repo
+);
 ```
 
 ### `git_links`

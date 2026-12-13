@@ -38,7 +38,7 @@ import { chatRoutes } from '../modules/chat/routes';
 import { mediaRoutes } from '../modules/media/routes';
 import { presenceRoutes } from '../modules/presence/routes';
 import { calendarRoutes, calendarCallbackRoutes } from '../modules/calendar/routes';
-import { gitRoutes, gitWebhookRoutes } from '../modules/git/routes';
+import { gitRoutes, gitWebhookRoutes, gitLabWebhookRoutes } from '../modules/git/routes';
 import { inboxRoutes } from '../modules/inbox/routes';
 import { inboundEmailRoutes, inboundTokenRoutes } from '../modules/inbound/routes';
 import {
@@ -93,6 +93,7 @@ export const v1Routes = new Elysia()
   .use(integrationsRoutes)
   .use(gitRoutes)
   .use(gitWebhookRoutes)
+  .use(gitLabWebhookRoutes)
   .use(calendarRoutes)
   .use(calendarCallbackRoutes)
   .use(inboundEmailRoutes)

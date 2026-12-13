@@ -19,8 +19,15 @@ import { eventBus } from '../../lib/event-bus';
 import { env } from '../../lib/env';
 import { encryptToken } from '../calendar/google';
 import { loadCardRow, requireCardAccess } from '../cards/access';
-import { GitLinkKind, GitLinkState } from '@boardly/shared-types';
+import { GitLinkKind, GitLinkState, GitProvider, GitProviderValues } from '@boardly/shared-types';
 import { warnSwallowed } from '../../lib/errors';
+import {
+  verifyGitLabToken,
+  splitGitLabPath,
+  normalizeGitLabEvent,
+  type GitLabWebhookPayload,
+} from './gitlab';
+export { verifyGitLabToken, splitGitLabPath, normalizeGitLabEvent, type GitLabWebhookPayload };
 
 export function httpError(status: number, message: string): Error & { status: number } {
   const err = new Error(message) as Error & { status: number };
@@ -114,10 +121,22 @@ async function getOrCreateBotUser(db: Database): Promise<string> {
 export async function connectRepository(
   db: Database,
   organizationId: string,
-  input: { owner: string; repo: string; projectId?: string; webhookSecret?: string }
+  input: {
+    owner: string;
+    repo: string;
+    provider?: string;
+    projectId?: string;
+    webhookSecret?: string;
+  }
 ) {
-  if (!input.owner?.trim() || !input.repo?.trim()) {
+  const owner = input.owner?.trim().replace(/^\/+|\/+$/g, '');
+  const repo = input.repo?.trim().replace(/^\/+|\/+$/g, '');
+  if (!owner || !repo) {
     throw httpError(400, 'Repository owner and name are required');
+  }
+  const provider = (input.provider ?? GitProvider.GitHub) as GitProvider;
+  if (!(GitProviderValues as readonly string[]).includes(provider)) {
+    throw httpError(400, `Unsupported git provider: ${input.provider}`);
   }
   const secret = input.webhookSecret?.trim() || randomBytes(16).toString('hex');
 
@@ -135,9 +154,9 @@ export async function connectRepository(
     .values({
       organizationId,
       projectId: input.projectId || null,
-      provider: 'github',
-      owner: input.owner.trim(),
-      repo: input.repo.trim(),
+      provider,
+      owner,
+      repo,
       webhookSecret: sealSecret(secret),
     })
     .onConflictDoNothing()
@@ -152,8 +171,9 @@ export async function connectRepository(
     .where(
       and(
         eq(gitRepositories.organizationId, organizationId),
-        eq(gitRepositories.owner, input.owner.trim()),
-        eq(gitRepositories.repo, input.repo.trim())
+        eq(gitRepositories.provider, provider),
+        eq(gitRepositories.owner, owner),
+        eq(gitRepositories.repo, repo)
       )
     )
     .returning();
@@ -230,6 +250,8 @@ export async function listCardLinks(
       state: gitLinks.state,
       author: gitLinks.author,
       createdAt: gitLinks.createdAt,
+      repositoryId: gitRepositories.id,
+      provider: gitRepositories.provider,
       owner: gitRepositories.owner,
       repo: gitRepositories.repo,
     })
@@ -396,15 +418,19 @@ export interface GitHubWebhookResult {
 
 export async function findRepositoriesForWebhook(
   db: Database,
+  provider: GitProvider,
   owner: string,
   repo: string
 ): Promise<GitRepositoryRow[]> {
-  // Both predicates in SQL (was: owner-only + JS lowercase filter).
+  // Both predicates in SQL (was: owner-only + JS lowercase filter). Provider
+  // is part of the identity: the same owner/repo path on GitHub and GitLab
+  // must never cross-match (secrets and payload shapes differ).
   return db
     .select()
     .from(gitRepositories)
     .where(
       and(
+        eq(gitRepositories.provider, provider),
         eq(gitRepositories.owner, owner),
         sql`lower(${gitRepositories.repo}) = lower(${repo})`,
         eq(gitRepositories.isActive, true)
@@ -412,30 +438,25 @@ export async function findRepositoriesForWebhook(
     );
 }
 
-/** Back-compat single lookup (first match). Prefer fan-out via handleGitHubWebhook. */
+/** Back-compat single lookup (first match). Prefer fan-out via the webhook handlers. */
 export async function findRepositoryForWebhook(
   db: Database,
+  provider: GitProvider,
   owner: string,
   repo: string
 ): Promise<GitRepositoryRow | null> {
-  const rows = await findRepositoriesForWebhook(db, owner, repo);
+  const rows = await findRepositoriesForWebhook(db, provider, owner, repo);
   return rows[0] || null;
 }
 
-export async function handleGitHubWebhook(
+/** Fan a normalized event out to every org that linked this repo. */
+async function dispatchGitEvent(
   db: Database,
+  repoRows: GitRepositoryRow[],
   event: string,
   deliveryId: string,
   payload: GitHubWebhookPayload
 ): Promise<GitHubWebhookResult> {
-  const fullName: string = payload?.repository?.full_name || '';
-  const [owner, repo] = fullName.split('/');
-  if (!owner || !repo) throw httpError(400, 'Webhook payload missing repository.full_name');
-
-  const repoRows = await findRepositoriesForWebhook(db, owner, repo);
-  if (repoRows.length === 0) throw httpError(404, 'No linked repository for ' + fullName);
-
-  // Fan out to every linked org (same repo can be connected by multiple tenants).
   let matchedCards = 0;
   let linksCreated = 0;
   let delivery = '';
@@ -456,6 +477,39 @@ export async function handleGitHubWebhook(
     delivery = res.delivery;
   }
   return { delivery, matchedCards, linksCreated };
+}
+
+export async function handleGitHubWebhook(
+  db: Database,
+  event: string,
+  deliveryId: string,
+  payload: GitHubWebhookPayload
+): Promise<GitHubWebhookResult> {
+  const fullName: string = payload?.repository?.full_name || '';
+  const [owner, repo] = fullName.split('/');
+  if (!owner || !repo) throw httpError(400, 'Webhook payload missing repository.full_name');
+
+  const repoRows = await findRepositoriesForWebhook(db, GitProvider.GitHub, owner, repo);
+  if (repoRows.length === 0) throw httpError(404, 'No linked repository for ' + fullName);
+
+  return dispatchGitEvent(db, repoRows, event, deliveryId, payload);
+}
+
+export async function handleGitLabWebhook(
+  db: Database,
+  payload: GitLabWebhookPayload
+): Promise<GitHubWebhookResult> {
+  const fullName: string = payload?.project?.path_with_namespace || '';
+  const { owner, repo } = splitGitLabPath(fullName);
+  if (!owner || !repo) throw httpError(400, 'Webhook payload missing project.path_with_namespace');
+
+  const repoRows = await findRepositoriesForWebhook(db, GitProvider.GitLab, owner, repo);
+  if (repoRows.length === 0) throw httpError(404, 'No linked repository for ' + fullName);
+
+  const normalized = normalizeGitLabEvent(payload);
+  if (!normalized) return { delivery: 'ignored', matchedCards: 0, linksCreated: 0 };
+
+  return dispatchGitEvent(db, repoRows, normalized.event, 'gitlab', normalized.payload);
 }
 
 async function handlePush(
@@ -516,6 +570,7 @@ async function handlePullRequest(
   if (keys.length === 0) return { delivery: `pr:${action}`, matchedCards: 0, linksCreated: 0 };
 
   const found = await findCardsByKeys(db, repoRow.organizationId, keys);
+  const prNoun = repoRow.provider === GitProvider.GitLab ? 'MR' : 'PR';
   const prRef = String(pr.number);
   const prUrl = pr.html_url || '';
   const merged = action === 'closed' && pr.merged === true;
@@ -550,7 +605,7 @@ async function handlePullRequest(
       db,
       found.map((card) => ({
         cardId: card.id,
-        body: `🔀 PR [#${prRef}](${prUrl}) opened${pr.user?.login ? ` by **${pr.user.login}**` : ''} — moved to In Review`,
+        body: `🔀 ${prNoun} [#${prRef}](${prUrl}) opened${pr.user?.login ? ` by **${pr.user.login}**` : ''} — moved to In Review`,
       }))
     );
     await Promise.all(
@@ -565,7 +620,7 @@ async function handlePullRequest(
       db,
       found.map((card) => ({
         cardId: card.id,
-        body: `✅ PR [#${prRef}](${prUrl}) merged — moved to Done`,
+        body: `✅ ${prNoun} [#${prRef}](${prUrl}) merged — moved to Done`,
       }))
     );
     await Promise.all(
@@ -580,7 +635,7 @@ async function handlePullRequest(
       db,
       found.map((card) => ({
         cardId: card.id,
-        body: `❌ PR [#${prRef}](${prUrl}) closed without merging`,
+        body: `❌ ${prNoun} [#${prRef}](${prUrl}) closed without merging`,
       }))
     );
   } else if (action === 'synchronize') {
@@ -588,7 +643,7 @@ async function handlePullRequest(
       db,
       found.map((card) => ({
         cardId: card.id,
-        body: `🔄 PR [#${prRef}](${prUrl}) updated with new commits`,
+        body: `🔄 ${prNoun} [#${prRef}](${prUrl}) updated with new commits`,
       }))
     );
   }
@@ -616,6 +671,7 @@ async function handleReview(
         : GitLinkState.Commented;
   const icon =
     state === GitLinkState.Approved ? '✅' : state === GitLinkState.ChangesRequested ? '🔁' : '💬';
+  const prNoun = repoRow.provider === GitProvider.GitLab ? 'MR' : 'PR';
   // Batched writes (see handlePush: keys repeat across boards).
   await upsertLinksBulk(
     db,
@@ -635,7 +691,7 @@ async function handleReview(
     db,
     found.map((card) => ({
       cardId: card.id,
-      body: `${icon} Review ${state.replace('_', ' ')} on PR [#${pr.number}](${pr.html_url || ''})${review.user?.login ? ` by **${review.user.login}**` : ''}`,
+      body: `${icon} Review ${state.replace('_', ' ')} on ${prNoun} [#${pr.number}](${pr.html_url || ''})${review.user?.login ? ` by **${review.user.login}**` : ''}`,
     }))
   );
   // 4.6a: fan out review.requested to everyone triaging the card (assignees +
@@ -672,8 +728,9 @@ async function handleReview(
         cardId: entry.cardId,
         cardKey: card.key,
         cardTitle: card.title,
-        actorName: review.user?.login || 'GitHub',
-        messagePreview: `Review ${state.replace('_', ' ')} on PR #${pr.number}: ${String(pr.title || '').slice(0, 120)}`,
+        actorName:
+          review.user?.login || (repoRow.provider === GitProvider.GitLab ? 'GitLab' : 'GitHub'),
+        messagePreview: `Review ${state.replace('_', ' ')} on ${prNoun} #${pr.number}: ${String(pr.title || '').slice(0, 120)}`,
         prUrl: pr.html_url || '',
         prNumber: pr.number,
         reviewState: state,

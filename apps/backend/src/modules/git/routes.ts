@@ -9,10 +9,15 @@ import {
   listCardLinks,
   findRepositoriesForWebhook,
   handleGitHubWebhook,
+  handleGitLabWebhook,
   verifySignature,
+  verifyGitLabToken,
+  splitGitLabPath,
   branchNameFor,
   type GitHubWebhookPayload,
+  type GitLabWebhookPayload,
 } from './service';
+import { GitProvider } from '@boardly/shared-types';
 import { decryptToken } from '../calendar/google';
 import { getCard } from '../cards/service';
 
@@ -49,6 +54,9 @@ export const gitRoutes = new Elysia({ prefix: '/git', tags: ['Git'] })
           body: t.Object({
             owner: t.String(),
             repo: t.String(),
+            // Validated against GitProviderValues in connectRepository
+            // (400 on unknown) so existing clients omitting it stay valid.
+            provider: t.Optional(t.String()),
             projectId: t.Optional(t.String()),
             webhookSecret: t.Optional(t.String()),
           }),
@@ -122,7 +130,8 @@ export const gitWebhookRoutes = new Elysia({ prefix: '/git', tags: ['Git'] }).po
       }
       const fullName: string = payload?.repository?.full_name || '';
       const [owner, repo] = fullName.split('/');
-      const candidates = owner && repo ? await findRepositoriesForWebhook(db, owner, repo) : [];
+      const candidates =
+        owner && repo ? await findRepositoriesForWebhook(db, GitProvider.GitHub, owner, repo) : [];
       if (candidates.length === 0) {
         set.status = 404;
         return { error: 'No linked repository for ' + (fullName || 'unknown') };
@@ -164,6 +173,59 @@ export const gitWebhookRoutes = new Elysia({ prefix: '/git', tags: ['Git'] }).po
     // NOTE: Elysia's body-parsing hook is `parse`, not `type` — `type: 'text'`
     // was silently ignored, the JSON parser re-serialized the body, and any
     // payload whose whitespace differed from JS JSON.stringify failed HMAC.
+    parse: 'text',
+  }
+);
+
+/**
+ * Public GitLab webhook receiver. GitLab sends the shared secret verbatim in
+ * `X-Gitlab-Token` (no HMAC), so verification is a constant-time token
+ * compare against each candidate repo's secret — same any-match fan-out as
+ * GitHub because one repo may be linked by several orgs. Stays outside
+ * authPlugin under the `/v1/git/webhooks/` public prefix.
+ */
+export const gitLabWebhookRoutes = new Elysia({ prefix: '/git', tags: ['Git'] }).post(
+  '/webhooks/gitlab',
+  async ({ headers, body, set }) => {
+    try {
+      let payload: GitLabWebhookPayload;
+      try {
+        payload = (typeof body === 'string' ? JSON.parse(body) : body) as GitLabWebhookPayload;
+      } catch {
+        set.status = 400;
+        return { error: 'Invalid JSON payload' };
+      }
+      const fullName: string = payload?.project?.path_with_namespace || '';
+      const { owner, repo } = splitGitLabPath(fullName);
+      const candidates =
+        owner && repo ? await findRepositoriesForWebhook(db, GitProvider.GitLab, owner, repo) : [];
+      if (candidates.length === 0) {
+        set.status = 404;
+        return { error: 'No linked repository for ' + (fullName || 'unknown') };
+      }
+      const token =
+        (headers as Record<string, string | undefined>)['x-gitlab-token'] ||
+        (headers as Record<string, string | undefined>)['X-Gitlab-Token'] ||
+        null;
+      let verified = false;
+      for (const candidate of candidates) {
+        const secret = await openSecret(candidate.webhookSecret);
+        if (verifyGitLabToken(secret, token)) {
+          verified = true;
+          break;
+        }
+      }
+      if (!verified) {
+        set.status = 401;
+        return { error: 'Invalid webhook token' };
+      }
+      return await handleGitLabWebhook(db, payload);
+    } catch (err: unknown) {
+      return handleRouteError(err, set);
+    }
+  },
+  {
+    // Text parse mirrors the GitHub receiver (exact bytes, no re-serializing).
     parse: 'text',
   }
 );

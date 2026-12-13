@@ -1843,7 +1843,14 @@ export const gitRepositories = pgTable(
     lastError: text('last_error'),
     ...timestamps,
   },
-  (t) => [uniqueIndex('git_repos_owner_repo_idx').on(t.organizationId, t.owner, t.repo)]
+  (t) => [
+    uniqueIndex('git_repos_org_provider_owner_repo_idx').on(
+      t.organizationId,
+      t.provider,
+      t.owner,
+      t.repo
+    ),
+  ]
 );
 
 export const gitLinks = pgTable(

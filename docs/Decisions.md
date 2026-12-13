@@ -2061,3 +2061,18 @@ Two decisions inside it worth recording:
 **Alternatives considered.** A separate edit dialog — rejected: two forms for one payload shape guarantees drift, and the project engine's single `RuleEditor`-for-both-modes is the in-repo precedent. Keeping the original name on edit — rejected: stale names actively misdescribe the rule. Optimistic tile updates — rejected: create/delete already go through query invalidation; edit matches.
 
 **Consequences.** Board rules are fully CRUD from the same modal. Unifying the legacy board-rule surface into the project automation engine remains open as a separate decision — this entry intentionally does not prejudge it.
+
+## 2026-12-14 (2) — GitLab provider: edge adapter over single-sourced webhook engine
+
+**Context:** Roadmap 4.3 needed GitLab webhook support alongside GitHub. `git_repositories.provider` already existed in the schema, and everything below payload parsing (ticket-key extraction, card lookup, bulk link upserts, bot comments, stage moves, inbox review fan-out) is provider-agnostic. Duplicating `handlePush` / `handlePullRequest` / `handleReview` for GitLab would create two parallel engines that drift on batching, error handling, and stage-move semantics.
+
+**Decision:**
+
+1. **Normalize at the edge (`gitlab.ts`), keep one engine (`service.ts`).** `POST /v1/git/webhooks/gitlab` verifies `X-Gitlab-Token` in constant time (`timingSafeEqual`) across candidate repos for `(provider='gitlab', owner, repo)` (splitting `path_with_namespace` on the last `/` to support nested groups like `group/subgroup/repo`), then `normalizeGitLabEvent` maps GitLab `push`, `merge_request`, and `note` (`MergeRequest`) payloads into the internal event shape consumed by `dispatchGitEvent`. Handlers differ only on display noun (`MR` vs `PR` and fallback actor `'GitLab'` vs `'GitHub'`, keyed off `repoRow.provider`).
+2. **Lifecycle actions take precedence over `approved: true`.** Real GitLab `merge_request` webhooks carry `approved: true` as a boolean state field even on `merge` events of an approved MR. Explicit lifecycle actions (`open`, `merge`, `close`, `reopen`, `update`) resolve before checking `approved`, so merging an approved MR maps to `closed` + `merged: true` rather than being misclassified as a review event.
+3. **Unique index includes `provider`.** Migration `0045` replaces `(organization_id, owner, repo)` with `(organization_id, provider, owner, repo)` so an org linking the same `owner/repo` on both GitHub and GitLab never collides or cross-matches webhook deliveries.
+4. **Review fidelity limitation (v1).** GitLab MR `note` events map to `commented`, and approval maps to `approved` only when `action` is `'approved'`/`'approval'` (or `approved: true` without a conflicting lifecycle action). `changes_requested` and explicit unapproval history are not synthesized in v1 (GitLab treats requested changes as blocking discussions/notes rather than a first-class review state).
+
+**Alternatives considered.** Separate `handleGitLabPush` / `handleGitLabMergeRequest` handlers (rejected: duplicates bulk link upserts, bot comments, stage moves, and inbox fan-out); GitLab OAuth repo listing on connect (out of scope for v1 — manual `owner` + `repo` + revealed webhook secret matches GitHub).
+
+**Consequences.** Any future provider (e.g. Bitbucket) only needs a route, signature/token verifier, and edge normalizer. Adding richer GitLab approval/discussion states later stays isolated to `gitlab.ts` and `handleReview`.

@@ -16,6 +16,8 @@ export interface GitRepository {
 
 export interface GitLink {
   id: string;
+  repositoryId?: string;
+  provider?: string;
   kind: string;
   ref: string;
   url?: string | null;
@@ -36,6 +38,7 @@ export const gitService = {
   async connectRepo(payload: {
     owner: string;
     repo: string;
+    provider?: string;
     projectId?: string;
     webhookSecret?: string;
   }): Promise<GitRepository & { webhookSecret: string }> {
@@ -57,8 +60,8 @@ export const gitService = {
     return res.data;
   },
 
-  webhookUrl(): string {
+  webhookUrl(provider: string = 'github'): string {
     const base = import.meta.env.VITE_API_URL || 'http://localhost:3001/v1';
-    return `${base}/git/webhooks/github`;
+    return `${base}/git/webhooks/${provider}`;
   },
 };

@@ -126,7 +126,7 @@ export const Integrations: React.FC<{ embedded?: boolean }> = ({ embedded = fals
         </div>
       )}
 
-      <GitHubReposPanel />
+      <GitReposPanel />
 
       {isLoading && !integrations ? (
         <div
@@ -222,9 +222,11 @@ export const Integrations: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   );
 };
 
-/** Real GitHub repo linking (webhook-driven automations). */
-const GitHubReposPanel: React.FC = () => {
+/** Real GitHub/GitLab repo linking (webhook-driven automations). */
+const GitReposPanel: React.FC = () => {
   const queryClient = useQueryClient();
+  const [provider, setProvider] = useState<'github' | 'gitlab'>('github');
+  const [connectedProvider, setConnectedProvider] = useState<'github' | 'gitlab'>('github');
   const [owner, setOwner] = useState('');
   const [repo, setRepo] = useState('');
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
@@ -239,12 +241,15 @@ const GitHubReposPanel: React.FC = () => {
   });
 
   const connectMutation = useMutation({
-    mutationFn: () => gitService.connectRepo({ owner: owner.trim(), repo: repo.trim() }),
+    mutationFn: () => gitService.connectRepo({ provider, owner: owner.trim(), repo: repo.trim() }),
     onSuccess: (data) => {
       setRevealedSecret(data.webhookSecret);
+      setConnectedProvider(data.provider === 'gitlab' ? 'gitlab' : 'github');
       setOwner('');
       setRepo('');
-      toast.success('Repository connected — add the webhook below on GitHub');
+      toast.success(
+        `Repository connected — add the webhook below on ${data.provider === 'gitlab' ? 'GitLab' : 'GitHub'}`
+      );
       queryClient.invalidateQueries({ queryKey: ['git', 'repos'] });
     },
     onError: (err: any) => {
@@ -278,18 +283,37 @@ const GitHubReposPanel: React.FC = () => {
             <Github className="h-6 w-6 text-gray-900 dark:text-gray-100" />
           </div>
           <div>
-            <CardTitle>GitHub Repositories</CardTitle>
+            <CardTitle>Git Repositories</CardTitle>
             <CardDescription>
-              Webhook-driven: mention ticket keys (e.g. BCW-12) in branches, commits, and PRs to
-              auto-link, comment, and move cards.
+              Webhook-driven: mention ticket keys (e.g. BCW-12) in branches, commits, and pull/merge
+              requests to auto-link, comment, and move cards.
             </CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-col sm:flex-row gap-2">
+        <form
+          className="flex flex-col sm:flex-row gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (owner.trim() && repo.trim() && !connectMutation.isPending) {
+              connectMutation.mutate();
+            }
+          }}
+        >
+          <select
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as 'github' | 'gitlab')}
+            aria-label="Git provider"
+            className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+          >
+            <option value="github">GitHub</option>
+            <option value="gitlab">GitLab</option>
+          </select>
           <Input
-            placeholder="owner (e.g. acme)"
+            placeholder={
+              provider === 'gitlab' ? 'group/subgroup (e.g. acme/platform)' : 'owner (e.g. acme)'
+            }
             value={owner}
             onChange={(e) => setOwner(e.target.value)}
             className="h-9"
@@ -303,7 +327,7 @@ const GitHubReposPanel: React.FC = () => {
             aria-label="Repository name"
           />
           <Button
-            onClick={() => connectMutation.mutate()}
+            type="submit"
             disabled={!owner.trim() || !repo.trim() || connectMutation.isPending}
             className="shrink-0 cursor-pointer"
           >
@@ -314,7 +338,7 @@ const GitHubReposPanel: React.FC = () => {
             )}
             Connect repo
           </Button>
-        </div>
+        </form>
 
         {revealedSecret && (
           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-1.5">
@@ -329,15 +353,31 @@ const GitHubReposPanel: React.FC = () => {
               {revealedSecret}
             </button>
             <p className="text-muted-foreground">
-              GitHub → repo Settings → Webhooks → Add webhook: Payload URL{' '}
-              <button
-                type="button"
-                onClick={() => copy(gitService.webhookUrl(), 'Webhook URL')}
-                className="font-mono text-foreground underline underline-offset-2 cursor-pointer"
-              >
-                {gitService.webhookUrl()}
-              </button>{' '}
-              · Content type application/json · events: push + pull requests + reviews.
+              {connectedProvider === 'gitlab' ? (
+                <>
+                  GitLab → project Settings → Webhooks → Add new webhook: URL{' '}
+                  <button
+                    type="button"
+                    onClick={() => copy(gitService.webhookUrl('gitlab'), 'Webhook URL')}
+                    className="font-mono text-foreground underline underline-offset-2 cursor-pointer break-all text-left"
+                  >
+                    {gitService.webhookUrl('gitlab')}
+                  </button>{' '}
+                  · Secret token = the secret above · enable Push events + Merge request events.
+                </>
+              ) : (
+                <>
+                  GitHub → repo Settings → Webhooks → Add webhook: Payload URL{' '}
+                  <button
+                    type="button"
+                    onClick={() => copy(gitService.webhookUrl('github'), 'Webhook URL')}
+                    className="font-mono text-foreground underline underline-offset-2 cursor-pointer break-all text-left"
+                  >
+                    {gitService.webhookUrl('github')}
+                  </button>{' '}
+                  · Content type application/json · events: push + pull requests + reviews.
+                </>
+              )}
             </p>
           </div>
         )}
@@ -359,8 +399,13 @@ const GitHubReposPanel: React.FC = () => {
               >
                 <Github className="w-4 h-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold truncate">
-                    {r.owner}/{r.repo}
+                  <p className="text-sm font-semibold truncate flex items-center gap-2">
+                    <span className="truncate">
+                      {r.owner}/{r.repo}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground border border-border">
+                      {r.provider === 'gitlab' ? 'GitLab' : 'GitHub'}
+                    </span>
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {r.linkCount} linked {r.linkCount === 1 ? 'item' : 'items'}
@@ -374,6 +419,7 @@ const GitHubReposPanel: React.FC = () => {
                   type="button"
                   onClick={() => disconnectMutation.mutate(r.id)}
                   title="Disconnect repository"
+                  aria-label={`Disconnect ${r.owner}/${r.repo}`}
                   className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -385,12 +431,13 @@ const GitHubReposPanel: React.FC = () => {
       </CardContent>
       <CardFooter className="pt-4 border-t border-gray-100">
         <Button
+          type="button"
           variant="outline"
           className="w-full"
-          onClick={() => copy(gitService.webhookUrl(), 'Webhook URL')}
+          onClick={() => copy(gitService.webhookUrl(provider), 'Webhook URL')}
         >
           <Copy className="mr-2 h-4 w-4" />
-          Copy webhook URL
+          Copy {provider === 'gitlab' ? 'GitLab' : 'GitHub'} webhook URL
         </Button>
       </CardFooter>
     </Card>

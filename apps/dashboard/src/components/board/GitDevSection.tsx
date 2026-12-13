@@ -111,9 +111,9 @@ export const GitDevSection: React.FC<{ cardId: string }> = ({ cardId }) => {
         />
       ) : links.length === 0 ? (
         <p className="text-xs text-muted-foreground leading-relaxed">
-          No branches, commits, or PRs linked yet. Mention the ticket key (e.g.{' '}
+          No branches, commits, or PRs/MRs linked yet. Mention the ticket key (e.g.{' '}
           <span className="font-mono font-semibold text-foreground">BCW-12</span>) in a branch name,
-          commit, or PR — or connect a repo in Integrations.
+          commit, or PR/MR — or connect a repo in Integrations.
         </p>
       ) : (
         <div className="space-y-1.5">

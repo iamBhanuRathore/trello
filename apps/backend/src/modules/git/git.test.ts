@@ -17,12 +17,18 @@ import {
   branchNameFor,
   slugifyBranch,
   verifySignature,
+  verifyGitLabToken,
+  splitGitLabPath,
+  normalizeGitLabEvent,
   connectRepository,
   listRepositories,
   disconnectRepository,
   listCardLinks,
+  findRepositoriesForWebhook,
   handleGitHubWebhook,
+  handleGitLabWebhook,
 } from './service';
+import { GitProvider } from '@boardly/shared-types';
 
 const TEST_DB_URL =
   process.env['DATABASE_TEST_URL'] ??
@@ -72,6 +78,111 @@ describe('Ticket key extraction & branch names', () => {
 });
 
 describe('Webhook signature verification', () => {
+  it('verifies GitLab tokens verbatim and rejects mismatches', () => {
+    expect(verifyGitLabToken('s3cret-token', 's3cret-token')).toBe(true);
+    expect(verifyGitLabToken('s3cret-token', 's3cret-tokem')).toBe(false);
+    expect(verifyGitLabToken('s3cret-token', 'short')).toBe(false);
+    expect(verifyGitLabToken('s3cret-token', null)).toBe(false);
+    expect(verifyGitLabToken('s3cret-token', '')).toBe(false);
+  });
+
+  it('splits nested GitLab group paths on the last segment', () => {
+    expect(splitGitLabPath('acme/platform/webapp')).toEqual({
+      owner: 'acme/platform',
+      repo: 'webapp',
+    });
+    expect(splitGitLabPath('acme/webapp')).toEqual({ owner: 'acme', repo: 'webapp' });
+    expect(splitGitLabPath('webapp')).toEqual({ owner: '', repo: '' });
+    expect(splitGitLabPath('/webapp')).toEqual({ owner: '', repo: '' });
+  });
+
+  it('normalizes GitLab push, MR lifecycle, approval, and note payloads', () => {
+    const push = normalizeGitLabEvent({
+      object_kind: 'push',
+      project: {
+        path_with_namespace: 'acme/platform/webapp',
+        web_url: 'https://gitlab.example.com/acme/platform/webapp',
+      },
+      commits: [
+        {
+          id: 'sha1',
+          message: 'feat: BCW-1',
+          url: 'https://gitlab.example.com/c/1',
+          author: { name: 'Ada' },
+        },
+      ],
+    });
+    expect(push?.event).toBe('push');
+    expect(push?.payload.commits).toHaveLength(1);
+
+    // Approved=true on a merge event must still map as merged MR, not approval review.
+    const mergedApproved = normalizeGitLabEvent({
+      object_kind: 'merge_request',
+      project: { path_with_namespace: 'acme/webapp' },
+      user: { username: 'ada' },
+      object_attributes: {
+        iid: 9,
+        title: 'BCW-1',
+        action: 'merge',
+        state: 'merged',
+        approved: true,
+      },
+    });
+    expect(mergedApproved?.event).toBe('pull_request');
+    expect(mergedApproved?.payload.action).toBe('closed');
+    expect(mergedApproved?.payload.pull_request?.merged).toBe(true);
+
+    // State 'merged' without explicit action maps as merged MR.
+    const stateMerged = normalizeGitLabEvent({
+      object_kind: 'merge_request',
+      project: { path_with_namespace: 'acme/webapp' },
+      object_attributes: { iid: 9, title: 'BCW-1', state: 'merged' },
+    });
+    expect(stateMerged?.event).toBe('pull_request');
+    expect(stateMerged?.payload.action).toBe('closed');
+    expect(stateMerged?.payload.pull_request?.merged).toBe(true);
+
+    const approved = normalizeGitLabEvent({
+      object_kind: 'merge_request',
+      project: { path_with_namespace: 'acme/webapp' },
+      user: { username: 'reviewer' },
+      object_attributes: { iid: 9, title: 'BCW-1', action: 'approved', approved: true },
+    });
+    expect(approved?.event).toBe('pull_request_review');
+    expect(approved?.payload.review?.state).toBe('approved');
+
+    expect(
+      normalizeGitLabEvent({
+        object_kind: 'merge_request',
+        project: { path_with_namespace: 'acme/webapp' },
+        object_attributes: { iid: 9, action: 'unapproved' },
+      })
+    ).toBeNull();
+
+    const note = normalizeGitLabEvent({
+      object_kind: 'note',
+      project: { path_with_namespace: 'acme/webapp' },
+      user: { username: 'reviewer' },
+      object_attributes: { noteable_type: 'MergeRequest', note: 'LGTM' },
+      merge_request: {
+        iid: 9,
+        title: 'BCW-1',
+        url: 'https://gitlab.example.com/mr/9',
+        source_branch: 'bcw-1',
+      },
+    });
+    expect(note?.event).toBe('pull_request_review');
+    expect(note?.payload.review?.state).toBe('commented');
+
+    expect(
+      normalizeGitLabEvent({
+        object_kind: 'note',
+        project: { path_with_namespace: 'acme/webapp' },
+        object_attributes: { noteable_type: 'Issue', note: 'hi' },
+      })
+    ).toBeNull();
+  });
+
   it('accepts a valid HMAC and rejects tampering', () => {
     const secret = 'webhook-secret-123';
     const raw = JSON.stringify({ action: 'opened' });
@@ -278,5 +389,195 @@ describe('Repository management & webhook automation', () => {
     const { organization, card, user } = await setup();
     const links = await listCardLinks(db, organization.id, card.id, { userId: user.id });
     expect(links).toEqual([]);
+  });
+
+  // ── GitLab provider ──────────────────────────────────────────────────────
+
+  function gitLabPushPayload(cardKey: string, groupPath: string) {
+    return {
+      object_kind: 'push',
+      project: {
+        path_with_namespace: `${groupPath}/webapp`,
+        web_url: `https://gitlab.example.com/${groupPath}/webapp`,
+      },
+      commits: [
+        {
+          id: 'abc1234567890',
+          message: `feat: implement login\n\nCloses ${cardKey}`,
+          url: `https://gitlab.example.com/${groupPath}/webapp/-/commit/abc1234567890`,
+          author: { name: 'Dev Dan' },
+        },
+      ],
+    };
+  }
+
+  function gitLabMrPayload(cardKey: string, action: string, groupPath: string) {
+    return {
+      object_kind: 'merge_request',
+      project: {
+        path_with_namespace: `${groupPath}/webapp`,
+        web_url: `https://gitlab.example.com/${groupPath}/webapp`,
+      },
+      user: { username: 'devdan' },
+      object_attributes: {
+        iid: 7,
+        title: `[${cardKey}] Add login flow`,
+        description: 'Implements the thing',
+        action,
+        state: action === 'merge' ? 'merged' : action === 'close' ? 'closed' : 'opened',
+        source_branch: `${cardKey.toLowerCase()}-add-login-flow`,
+        url: `https://gitlab.example.com/${groupPath}/webapp/-/merge_requests/7`,
+      },
+    };
+  }
+
+  it('rejects an unsupported provider on connect', async () => {
+    const { organization } = await setup();
+    await expect(
+      connectRepository(db, organization.id, {
+        owner: 'acme',
+        repo: 'webapp',
+        provider: 'bitbucket',
+      })
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('links GitLab commits (nested group path) and posts bot comments on push', async () => {
+    const { organization, card, user } = await setup();
+    const group = `acme${Date.now() % 100000}/platform`;
+    const connected: any = await connectRepository(db, organization.id, {
+      owner: group,
+      repo: 'webapp',
+      provider: 'gitlab',
+      webhookSecret: 'gl-secret-1',
+    });
+    // Owner is the full group path prefix the webhook lookup expects.
+    expect(connected.provider).toBe('gitlab');
+    expect(connected.owner).toBe(group);
+
+    const res = await handleGitLabWebhook(db, gitLabPushPayload(card.key!, group) as any);
+    expect(res.matchedCards).toBe(1);
+    expect(res.linksCreated).toBe(1);
+
+    const links = await listCardLinks(db, organization.id, card.id, { userId: user.id });
+    expect(links.some((l) => l.kind === 'commit' && l.state === 'pushed')).toBe(true);
+
+    const commentsList = await listComments(db, card.id, organization.id);
+    expect(commentsList.some((c: any) => c.body.includes('abc1234'))).toBe(true);
+  });
+
+  it('links GitLab MRs, comments, and moves stage on open/merge', async () => {
+    const { organization, card, user } = await setup();
+    const [tpl] = await db
+      .insert(schema.stageTemplates)
+      .values({ organizationId: organization.id, name: 'Default' })
+      .returning();
+    const [inProgressStage, doneStage] = await db
+      .insert(schema.stages)
+      .values([
+        {
+          templateId: tpl!.id,
+          name: 'In Progress',
+          color: '#3b82f6',
+          category: 'in_progress',
+          position: 1,
+        },
+        { templateId: tpl!.id, name: 'Done', color: '#22c55e', category: 'done', position: 2 },
+      ])
+      .returning();
+
+    const group = `acme${(Date.now() + 11) % 100000}/platform`;
+    await connectRepository(db, organization.id, {
+      owner: group,
+      repo: 'webapp',
+      provider: 'gitlab',
+    });
+
+    const opened = await handleGitLabWebhook(db, gitLabMrPayload(card.key!, 'open', group) as any);
+    expect(opened.matchedCards).toBe(1);
+
+    let links = await listCardLinks(db, organization.id, card.id, { userId: user.id });
+    expect(links.some((l) => l.kind === 'pr' && l.state === 'open')).toBe(true);
+    let [cardRow] = await db.select().from(schema.cards).where(eq(schema.cards.id, card.id));
+    expect(cardRow?.stageId).toBe(inProgressStage!.id);
+
+    const noteRes = await handleGitLabWebhook(db, {
+      object_kind: 'note',
+      project: { path_with_namespace: `${group}/webapp` },
+      user: { username: 'reviewer' },
+      object_attributes: { noteable_type: 'MergeRequest', note: 'Looks solid' },
+      merge_request: {
+        iid: 7,
+        title: `[${card.key}] Add login flow`,
+        source_branch: `${card.key!.toLowerCase()}-add-login-flow`,
+        url: `https://gitlab.example.com/${group}/webapp/-/merge_requests/7`,
+      },
+    } as any);
+    expect(noteRes.matchedCards).toBe(1);
+
+    const merged = await handleGitLabWebhook(db, gitLabMrPayload(card.key!, 'merge', group) as any);
+    expect(merged.matchedCards).toBe(1);
+
+    links = await listCardLinks(db, organization.id, card.id, { userId: user.id });
+    expect(links.some((l) => l.kind === 'pr' && l.state === 'merged')).toBe(true);
+    [cardRow] = await db.select().from(schema.cards).where(eq(schema.cards.id, card.id));
+    expect(cardRow?.stageId).toBe(doneStage!.id);
+
+    const commentsList = await listComments(db, card.id, organization.id);
+    expect(
+      commentsList.some((c: any) => c.body.includes('MR [#7]') && c.body.includes('merged'))
+    ).toBe(true);
+    expect(commentsList.some((c: any) => c.body.includes('Review commented on MR [#7]'))).toBe(
+      true
+    );
+  });
+
+  it('finds no candidates when a webhook hits the opposite provider', async () => {
+    const { organization } = await setup();
+    const ghOwner = `ghonly${Date.now() % 100000}`;
+    const glOwner = `glonly${Date.now() % 100000}`;
+    await connectRepository(db, organization.id, {
+      owner: ghOwner,
+      repo: 'webapp',
+      provider: 'github',
+    });
+    await connectRepository(db, organization.id, {
+      owner: glOwner,
+      repo: 'webapp',
+      provider: 'gitlab',
+    });
+
+    expect(await findRepositoriesForWebhook(db, GitProvider.GitLab, ghOwner, 'webapp')).toEqual([]);
+    expect(await findRepositoriesForWebhook(db, GitProvider.GitHub, glOwner, 'webapp')).toEqual([]);
+    await expect(
+      handleGitHubWebhook(db, 'push', 'd-cross', pushPayload('NONE-1', glOwner))
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      handleGitLabWebhook(db, gitLabPushPayload('NONE-1', ghOwner) as any)
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps GitHub and GitLab repos with the same path isolated', async () => {
+    const { organization, card, user } = await setup();
+    const owner = `acme${(Date.now() + 13) % 100000}`;
+    const gh: any = await connectRepository(db, organization.id, { owner, repo: 'webapp' });
+    const gl: any = await connectRepository(db, organization.id, {
+      owner,
+      repo: 'webapp',
+      provider: 'gitlab',
+    });
+    expect(gh.provider).toBe('github');
+    expect(gl.provider).toBe('gitlab');
+
+    // A GitLab push must land on the GitLab row only — one link, not a fan-out.
+    const res = await handleGitLabWebhook(db, gitLabPushPayload(card.key!, owner) as any);
+    expect(res.matchedCards).toBe(1);
+    expect(res.linksCreated).toBe(1);
+
+    const links = await listCardLinks(db, organization.id, card.id, { userId: user.id });
+    const commitLinks = links.filter((l) => l.kind === 'commit');
+    expect(commitLinks).toHaveLength(1);
+    expect(commitLinks[0]!.repositoryId).toBe(gl.id);
+    expect(commitLinks[0]!.provider).toBe('gitlab');
   });
 });

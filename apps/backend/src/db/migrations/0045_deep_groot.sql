@@ -1,0 +1,2 @@
+DROP INDEX "git_repos_owner_repo_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "git_repos_org_provider_owner_repo_idx" ON "git_repositories" USING btree ("organization_id","provider","owner","repo");
