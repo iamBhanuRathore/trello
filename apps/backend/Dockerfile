@@ -6,6 +6,7 @@ COPY apps/backend/package.json ./apps/backend/
 COPY apps/dashboard/package.json ./apps/dashboard/
 COPY apps/super-admin/package.json ./apps/super-admin/
 COPY apps/mobile/package.json ./apps/mobile/
+COPY apps/website/package.json ./apps/website/
 COPY packages/ ./packages/
 RUN bun install --frozen-lockfile --production --ignore-scripts
 

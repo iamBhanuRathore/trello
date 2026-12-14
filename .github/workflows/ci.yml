@@ -43,6 +43,8 @@ jobs:
       NODE_ENV: test
       API_URL: http://localhost:3001
       DASHBOARD_URL: http://localhost:5173,http://localhost:5174
+      CALENDAR_TOKEN_KEY: ci-test-calendar-token-key-32-chars!!
+      INTEGRATION_SECRET_KEY: ci-test-integration-secret-key-32!!
       # Release identity for error monitoring. Vite embeds only VITE_* vars
       # present in the build environment (the .env* files turbo hashes do not
       # cover CI-injected values), so both names are set from the same sha.
@@ -147,6 +149,8 @@ jobs:
       NODE_ENV: test
       API_URL: http://localhost:3001
       DASHBOARD_URL: http://localhost:5173,http://localhost:5174
+      CALENDAR_TOKEN_KEY: ci-test-calendar-token-key-32-chars!!
+      INTEGRATION_SECRET_KEY: ci-test-integration-secret-key-32!!
       E2E_BASE_URL: http://localhost:5173
       E2E_API_URL: http://localhost:3001/v1
       GIT_SHA: ${{ github.sha }}
@@ -180,12 +184,22 @@ jobs:
 
       - name: Start backend + dashboard
         run: |
-          (bun run --cwd apps/backend dev &)
-          (bun run --cwd apps/dashboard dev -- --port 5173 --strictPort &)
+          nohup bun run --cwd apps/backend start </dev/null >/tmp/backend.log 2>&1 &
+          nohup bun run --cwd apps/dashboard dev -- --port 5173 --strictPort </dev/null >/tmp/dashboard.log 2>&1 &
+          ready=0
           for i in $(seq 1 24); do
-            curl -sf http://localhost:3001/v1/calendar/google/status >/dev/null 2>&1 && curl -sf http://localhost:5173 >/dev/null 2>&1 && break
+            if curl -sf http://localhost:3001/health >/dev/null 2>&1 && curl -sf http://localhost:5173 >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
             sleep 5
           done
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Backend or Dashboard failed to become healthy within 120s"
+            echo "=== backend.log ===" && cat /tmp/backend.log || true
+            echo "=== dashboard.log ===" && cat /tmp/dashboard.log || true
+            exit 1
+          fi
 
       - name: Run Playwright smoke suite
         run: bun run --cwd apps/dashboard test:e2e:smoke

@@ -9,10 +9,13 @@ import {
 import { env } from '../../lib/env';
 
 function tokenKey(): Buffer {
-  if (!env.CALENDAR_TOKEN_KEY) {
+  const key =
+    env.CALENDAR_TOKEN_KEY ||
+    (env.NODE_ENV === 'test' ? process.env.CALENDAR_TOKEN_KEY : undefined);
+  if (!key) {
     throw new Error('CALENDAR_TOKEN_KEY must be set (generate: openssl rand -base64 32)');
   }
-  return createHash('sha256').update(env.CALENDAR_TOKEN_KEY).digest();
+  return createHash('sha256').update(key).digest();
 }
 
 /** Bind OAuth state to the initiating user so callbacks can't be re-targeted. */

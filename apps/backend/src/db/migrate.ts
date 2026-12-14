@@ -3,14 +3,16 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import * as path from 'path';
 
-import { env } from '../lib/env';
 import { handlePgNotice } from './notice-handler';
 
 /**
  * One-shot migration runner.
+ * Keeps zero dependency on `lib/env` so CI/CD migration workflows only need
+ * `DATABASE_URL` (no JWT_SECRET / REFRESH_TOKEN_SECRET required).
  * Run with: bun run src/db/migrate.ts
  */
-const connectionString = process.env.DATABASE_URL || env.DATABASE_URL;
+const connectionString =
+  process.env['DATABASE_URL'] || 'postgresql://boardly:boardly_dev@localhost:5432/boardly_dev';
 
 const sql = postgres(connectionString, { max: 1, onnotice: handlePgNotice });
 const db = drizzle(sql);

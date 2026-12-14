@@ -1,8 +1,17 @@
-import { describe, it, expect, afterAll } from 'bun:test';
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { db } from '../../db/index';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import * as schema from '../../db/schema/index';
+import type { Database } from '../../db/index';
 import { cardRecurrences, checklists, checklistItems } from '../../db/schema/index';
-import { deleteTestOrg, uniqueTestEmail, uniqueTestSlug } from '../../test-utils';
+import {
+  deleteTestOrg,
+  deleteTestUser,
+  deleteTestUserTokens,
+  uniqueTestEmail,
+  uniqueTestSlug,
+} from '../../test-utils';
 import { signUp } from '../auth/service';
 import { createWorkspace } from '../workspaces/service';
 import { createProject } from '../projects/service';
@@ -17,19 +26,34 @@ import { createCard, getCard, moveCard } from '../cards/service';
 import { processDueRecurrences } from './worker';
 import { deleteCardRecurrence, getCardRecurrence, upsertCardRecurrence } from './service';
 
+const TEST_DB_URL =
+  process.env['DATABASE_TEST_URL'] ??
+  'postgresql://boardly:boardly_test@localhost:5433/boardly_test';
+
+let client: ReturnType<typeof postgres>;
+let db: Database;
 const createdOrgIds: string[] = [];
+const createdEmails: string[] = [];
+
+beforeAll(() => {
+  client = postgres(TEST_DB_URL, { max: 1 });
+  db = drizzle(client, { schema });
+});
 
 afterAll(async () => {
-  for (const orgId of createdOrgIds) {
-    await deleteTestOrg(db, orgId);
-  }
+  for (const email of createdEmails) await deleteTestUserTokens(db, [email]);
+  for (const orgId of createdOrgIds) await deleteTestOrg(db, orgId);
+  for (const email of createdEmails) await deleteTestUser(db, email);
+  await client.end();
 });
 
 describe('Recurring Tasks Engine (DB + Worker)', () => {
   it('spawns scheduled occurrences with exact title + unchecked checklists, and re-anchors on_complete series', async () => {
+    const email = uniqueTestEmail('rec-owner');
+    createdEmails.push(email);
     const org = await signUp(db, {
       name: 'Rec Owner',
-      email: uniqueTestEmail('rec-owner'),
+      email,
       password: 'Password123!',
       orgName: 'Rec Org',
       orgSlug: uniqueTestSlug('rec-org'),

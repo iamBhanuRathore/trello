@@ -34,6 +34,10 @@ describe('in-flight accounting', () => {
 
     const res = await fetch(`http://localhost:${app.server?.port}/throw`);
     await res.text();
+    // Wait briefly so Elysia's asynchronous afterResponse hook settles before stop(true) under CPU load.
+    for (let i = 0; i < 10 && !fired.includes('afterResponse'); i++) {
+      await Bun.sleep(5);
+    }
     await app.stop(true);
 
     expect(fired).toContain('error');

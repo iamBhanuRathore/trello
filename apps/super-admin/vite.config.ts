@@ -11,11 +11,14 @@ const UI_PKG = path.resolve(import.meta.dirname, '../../packages/ui/src');
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const sentryOrg = process.env.SENTRY_ORG;
 const sentryProject = process.env.SENTRY_PROJECT;
-const sentryUploadEnabled =
-  !!sentryAuthToken && !!sentryOrg && !!sentryProject && !!process.env.VITE_GIT_SHA;
+const resolvedGitSha = process.env.VITE_GIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA;
+const sentryUploadEnabled = !!sentryAuthToken && !!sentryOrg && !!sentryProject && !!resolvedGitSha;
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: resolvedGitSha
+    ? { 'import.meta.env.VITE_GIT_SHA': JSON.stringify(resolvedGitSha) }
+    : undefined,
   plugins: [
     react(),
     tailwindcss(),
@@ -25,7 +28,7 @@ export default defineConfig({
             authToken: sentryAuthToken,
             org: sentryOrg,
             project: sentryProject,
-            release: { name: process.env.VITE_GIT_SHA! },
+            release: { name: resolvedGitSha! },
             sourcemaps: {
               assets: './dist/**',
               filesToDeleteAfterUpload: ['./dist/**/*.map'],

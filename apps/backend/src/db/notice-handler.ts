@@ -1,5 +1,3 @@
-import { logger } from '../lib/logger';
-
 export type PgNotice = Record<string, string>;
 
 /**
@@ -16,5 +14,5 @@ const IDEMPOTENT_DDL_NOTICE = /already exists, skipping/i;
 export function handlePgNotice(notice: PgNotice): void {
   const message = notice.message ?? '';
   if (IDEMPOTENT_DDL_NOTICE.test(message)) return;
-  logger.warn({ code: notice.code, detail: notice.detail, notice: message }, 'postgres notice');
+  console.warn('[postgres notice]', notice.code ?? '', message);
 }

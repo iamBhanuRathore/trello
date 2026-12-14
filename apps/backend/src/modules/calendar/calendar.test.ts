@@ -34,13 +34,18 @@ const TEST_DB_URL =
 
 let client: ReturnType<typeof postgres>;
 let db: Database;
+let prevCalendarKey: string | undefined;
 
 beforeAll(() => {
+  prevCalendarKey = process.env.CALENDAR_TOKEN_KEY;
+  process.env.CALENDAR_TOKEN_KEY ||= 'calendar-test-key-at-least-32-chars!!';
   client = postgres(TEST_DB_URL, { max: 1 });
   db = drizzle(client, { schema });
 });
 
 afterAll(async () => {
+  if (prevCalendarKey === undefined) delete process.env.CALENDAR_TOKEN_KEY;
+  else process.env.CALENDAR_TOKEN_KEY = prevCalendarKey;
   await client.end();
 });
 

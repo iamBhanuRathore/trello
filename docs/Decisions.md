@@ -2217,3 +2217,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Keeping permanent template definitions separate from cards (rejected: clutter when users configure recurrence right on the task they see on the Kanban board); allowing `cloneCard` default titles (rejected: appends `(Copy)` repeatedly across iterations).
 
 **Consequences.** Recurring series require one table, integrate directly into `WorkerService`, preserve clean titles and unchecked checklists across generations, and scale safely across clustered sweeps and rapid task completions.
+
+## 2026-12-14 (14) — CI/CD & Deploy Fixes: Migration Env Decoupling, Base UI Props & Secret Guards
+
+**Context:** Pushing `5857645` surfaced 5 CI/deploy failures across Vercel (`@github.sha` nonexistent secret), `migrate-prod.yml` (`env.ts` failing on missing `JWT_SECRET`/`REFRESH_TOKEN_SECRET` plus missing `PROD_DATABASE_URL`), `docker-build.yml` (missing AWS secrets), `@boardly/super-admin#typecheck` (React 19 `@types/react` `ChangeEventHandler<HTMLDivElement, Element>` incompatibility in `select.tsx`), and `ci.yml` `e2e-smoke` (`28m` run polling `/v1/calendar/google/status` `401`).
+
+**Decision:**
+
+1. **Decouple `migrate.ts` & `notice-handler.ts` from full application `env.ts` and enforce idempotent migrations (`0045`–`0051`).** Schema migrations run in standalone jobs/containers where app auth secrets (`JWT_SECRET`, `REFRESH_TOKEN_SECRET`) must not be required; reading and validating only `DATABASE_URL` plus wrapping new tables/columns/constraints cleanly in `IF NOT EXISTS` / `DO $$ ... duplicate_object` prevents Neon migration replay failures.
+2. **Use Base UI `.Props` directly in `@boardly/ui` primitives and resolve `VERCEL_GIT_COMMIT_SHA` inside `vite.config.ts`.** Typing `SelectScrollUpArrow`/`SelectScrollDownArrow` wrappers with `SelectPrimitive.*.Props` matches sibling Base UI components regardless of minor `@types/react` patch differences, while mapping `VITE_GIT_SHA || VERCEL_GIT_COMMIT_SHA` in Vite removes dead `@github.sha` Vercel secret bindings.
+3. **Fail fast with explicit `::error::` annotations for unset GitHub Action secrets rather than silently skipping deploys.** Leaving `migrate-prod.yml` and `docker-build.yml` loud when `PROD_DATABASE_URL` or AWS credentials are empty ensures unconfigured environments cannot report false green deploys.
+
+**Alternatives considered.** Setting dummy `JWT_SECRET`/`REFRESH_TOKEN_SECRET` in `migrate-prod.yml` (rejected: fragile workaround that leaves local standalone `db:migrate` broken); auto-skipping `docker-build.yml` when AWS secrets are missing (rejected: hides broken release pipelines with misleading green checks).
+
+**Consequences.** CI lint/typecheck/unit/Vite builds pass without `.env` files or dummy Vercel secrets, `e2e-smoke` fails fast with full server logs on startup failure, and remaining production workflow failures clearly identify the missing GitHub Actions secrets (`PROD_DATABASE_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
