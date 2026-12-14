@@ -40,6 +40,7 @@ interface TaskActionRibbonProps {
     tags?: number;
     timeLogs?: number;
     customFields?: number;
+    recurring?: number;
   };
 }
 
@@ -129,6 +130,7 @@ export function TaskActionRibbon({
       id: 'recurring',
       label: 'Recurring task',
       icon: <Repeat className="w-3.5 h-3.5 text-purple-500" />,
+      count: counts?.recurring,
     },
     {
       id: 'gantt',

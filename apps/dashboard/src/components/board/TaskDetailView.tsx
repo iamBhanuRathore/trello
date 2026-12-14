@@ -36,6 +36,7 @@ import { TaskMetadataGrid } from './task-detail/TaskMetadataGrid';
 import { TaskSubtasksCard } from './task-detail/TaskSubtasksCard';
 import { TaskCustomFieldsCard } from './task-detail/TaskCustomFieldsCard';
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection';
+import { TaskRecurrenceSection } from './TaskRecurrenceSection';
 import { TaskTimeTrackingCard } from './task-detail/TaskTimeTrackingCard';
 import { TaskChecklistsCard } from './task-detail/TaskChecklistsCard';
 import { TaskAttachmentsCard } from './task-detail/TaskAttachmentsCard';
@@ -840,6 +841,10 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
       const doneList = lists.find((l: any) => /done|finish|complete|closed/i.test(l.name));
       if (doneList && doneList.id !== card?.listId) {
         await moveCardMutation.mutateAsync(doneList.id);
+        queryClient.invalidateQueries({ queryKey: ['card-recurrence', cardId] });
+        if (card?.boardId) {
+          queryClient.invalidateQueries({ queryKey: ['board', 'full', card.boardId] });
+        }
       }
 
       checklists.forEach((cl: any) => {
@@ -1195,6 +1200,16 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
               }}
             />
 
+            {/* Recurring Schedule / On-Completion */}
+            {cardId && card.boardId && (
+              <TaskRecurrenceSection
+                cardId={cardId}
+                boardId={card.boardId}
+                currentListId={card.listId}
+                lists={lists}
+              />
+            )}
+
             {/* Board & Org Custom Fields */}
             {cardId && card.boardId && (
               <TaskCustomFieldsSection
@@ -1216,6 +1231,7 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
                 subtasks: subtasks.length,
                 tags: card.labels?.length,
                 timeLogs: timeTrackingData?.timeLogs?.length,
+                recurring: card.recurrence ? 1 : undefined,
                 customFields: (
                   (card.customFieldDefinitions ?? []) as CustomFieldDefinition[]
                 ).filter(

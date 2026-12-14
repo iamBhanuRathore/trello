@@ -1,6 +1,14 @@
 import React, { memo, useState, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@boardly/ui/card';
-import { Eye, AlertCircle, Calendar, CheckSquare, MessageSquare, Paperclip } from 'lucide-react';
+import {
+  Eye,
+  AlertCircle,
+  Calendar,
+  CheckSquare,
+  MessageSquare,
+  Paperclip,
+  Repeat,
+} from 'lucide-react';
 import { isPast } from 'date-fns';
 import { PriorityBadge } from '../PriorityBadge';
 import { CardHoverPreviewPortal } from './CardHoverPreviewPortal';
@@ -266,6 +274,22 @@ export const KanbanCardView = memo(function KanbanCardView({
                       day: 'numeric',
                     })}
                   </span>
+                </span>
+              )}
+
+              {/* Recurring Schedule Badge */}
+              {card.recurrence && (
+                <span
+                  data-testid="card-recurrence-badge"
+                  className={`inline-flex items-center gap-1 font-medium px-1.5 py-0.5 rounded border text-[10px] ${
+                    card.recurrence.isEnabled
+                      ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                      : 'bg-muted text-muted-foreground border-border/60'
+                  }`}
+                  title={`Recurring: ${card.recurrence.summary}`}
+                >
+                  <Repeat className="w-2.5 h-2.5" />
+                  <span className="truncate max-w-[96px]">{card.recurrence.summary}</span>
                 </span>
               )}
 

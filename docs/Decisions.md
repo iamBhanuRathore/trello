@@ -2203,3 +2203,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Storing values directly inside `cards.custom_fields` JSONB without foreign-key cascades (rejected: stale orphan keys remain when definitions are deleted and Drizzle snapshot conflicts with `patch.ts`); allowing unlimited badges on Kanban cards (rejected: degrades board scannability and virtualization height stability).
 
 **Consequences.** Any deleted custom field cascades its card values automatically in Postgres, `GET /v1/boards/:id/full` remains single-query-batched, and both board-level and org-wide field definitions share one validation and rendering pipeline.
+
+## 2026-12-14 (13) — Recurring Tasks Engine: Single-Row `card_recurrences`, `on_complete` Re-Anchoring & Light Pre-Load
+
+**Context:** Boardly's `TaskActionRibbon` already carried a `Recurring task` anchor slot without backing persistence or automation workers. Implementing scheduled (`daily`/`weekly`/`biweekly`/`monthly`/`custom_days`) and `on_complete` cadences required preventing `(Copy)` title suffixes, keeping checklists unchecked on each spawn, avoiding duplicate spawns under concurrent worker sweeps or moves, and keeping only one active recurring task in `To Do` for completion-driven chains.
+
+**Decision:**
+
+1. **Unique `card_id` anchor on `card_recurrences` (`0051_natural_mordo.sql`) with atomic re-anchoring for `on_complete`.** Each recurring series anchors to one `card_id`. When an `on_complete` card moves into a Done/Finished/Completed/Closed column (or a `done`-category stage), `spawnNextOccurrence` clones the task into `target_list_id` (explicitly passing `title: original.title` and inheriting `cloneCard`'s unchecked `isDone: false` checklist copy) and atomically updates `card_recurrences.card_id` where `card_id = original.id` — ensuring the completed copy drops its badge while the freshly spawned `To Do` task carries the active chain forward without double-spawning.
+2. **Schedule claim guard & lightweight `loadCardWithAccess` before `cloneCard`.** Scheduled sweeps claim `(isEnabled = true AND nextRunAt <= now)` atomically before cloning and clamp `dayOfMonth` via `computeNextRunAt` (`Jan 31` → `Feb 28/29`). Calling `loadCardWithAccess` instead of full 12-query `getCard` before `cloneCard` removes redundant DB round-trips during async spawn handlers.
+3. **Separate `recurrence/queries.ts` helper to avoid card↔recurrence circular imports.** Isolating `getRecurrencesByCardIds` lets `boards/service.ts` and `cards/card-crud.ts` batch-load recurrence pills alongside `card_recurrences` mutations.
+
+**Alternatives considered.** Keeping permanent template definitions separate from cards (rejected: clutter when users configure recurrence right on the task they see on the Kanban board); allowing `cloneCard` default titles (rejected: appends `(Copy)` repeatedly across iterations).
+
+**Consequences.** Recurring series require one table, integrate directly into `WorkerService`, preserve clean titles and unchecked checklists across generations, and scale safely across clustered sweeps and rapid task completions.

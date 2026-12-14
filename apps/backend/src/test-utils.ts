@@ -145,6 +145,7 @@ export async function deleteTestOrg(db: Database, orgId: string): Promise<void> 
   await db
     .delete(schema.cardCustomFieldValues)
     .where(eq(schema.cardCustomFieldValues.organizationId, orgId));
+  await db.delete(schema.cardRecurrences).where(eq(schema.cardRecurrences.organizationId, orgId));
   await db.delete(schema.cards).where(eq(schema.cards.organizationId, orgId));
 
   // ─── Boards / lists / labels ─────────────────────────────────────────────

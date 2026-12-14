@@ -1,5 +1,5 @@
 import { defaultDropAnimationSideEffects, type DropAnimation } from '@dnd-kit/core';
-import type { CustomFieldValue } from '@boardly/shared-types';
+import type { CardRecurrenceSummary, CustomFieldValue } from '@boardly/shared-types';
 
 export interface KanbanCard {
   id: string;
@@ -25,6 +25,7 @@ export interface KanbanCard {
   commentsCount?: number;
   attachmentsCount?: number;
   customFields?: Record<string, CustomFieldValue>;
+  recurrence?: CardRecurrenceSummary | null;
 }
 
 export interface KanbanList {

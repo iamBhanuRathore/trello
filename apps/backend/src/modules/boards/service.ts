@@ -26,6 +26,7 @@ import {
   stages,
   priorities,
 } from '../../db/schema/index';
+import { getRecurrencesByCardIds } from '../recurrence/queries';
 import { eventBus } from '../../lib/event-bus';
 import { httpError } from '../organizations/service';
 import {
@@ -425,6 +426,7 @@ async function loadBoardFull(
     attachmentRows,
     priorityRows,
     customFieldValueRows,
+    recurrencesByCard,
   ] = await Promise.all([
     db
       .select({
@@ -498,6 +500,7 @@ async function loadBoardFull(
       : Promise.resolve(
           [] as { cardId: string; fieldId: string; value: CustomFieldValue | null }[]
         ),
+    getRecurrencesByCardIds(db, organizationId, cardIds),
   ]);
 
   const assigneesByCard = new Map<string, any>();
@@ -557,6 +560,7 @@ async function loadBoardFull(
       commentsCount: commentsCount.get(card.id) || 0,
       attachmentsCount: attachmentsCount.get(card.id) || 0,
       customFields: customFieldsByCard.get(card.id) ?? {},
+      recurrence: recurrencesByCard.get(card.id) ?? null,
     };
     const arr = enrichedByList.get(card.listId) ?? [];
     arr.push(enriched);

@@ -30,6 +30,8 @@ import type {
   MediaStatus,
   OfficeDesk,
   OfficeZone,
+  RecurrenceCadence,
+  RecurrenceTriggerType,
   SeatChangeDirection,
   SeatChangeStatus,
 } from '@boardly/shared-types';
@@ -2061,5 +2063,40 @@ export const cardCustomFieldValues = pgTable(
   (t) => [
     uniqueIndex('card_custom_field_values_card_field_idx').on(t.cardId, t.fieldId),
     index('card_custom_field_values_org_card_idx').on(t.organizationId, t.cardId),
+  ]
+);
+
+// ─── Recurring Tasks (Scheduled & On-Completion Cadence) ─────────────────────
+export const cardRecurrences = pgTable(
+  'card_recurrences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    targetListId: uuid('target_list_id').references(() => lists.id, { onDelete: 'set null' }),
+    triggerType: varchar('trigger_type', { length: 24 }).$type<RecurrenceTriggerType>().notNull(),
+    cadence: varchar('cadence', { length: 24 }).$type<RecurrenceCadence>().notNull(),
+    intervalDays: integer('interval_days').notNull().default(7),
+    dayOfWeek: integer('day_of_week'),
+    dayOfMonth: integer('day_of_month'),
+    dueDaysOffset: integer('due_days_offset'),
+    nextRunAt: timestamp('next_run_at'),
+    lastTriggeredAt: timestamp('last_triggered_at'),
+    occurrencesCount: integer('occurrences_count').notNull().default(0),
+    isEnabled: boolean('is_enabled').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('card_recurrences_card_idx').on(t.cardId),
+    index('card_recurrences_due_idx').on(t.isEnabled, t.triggerType, t.nextRunAt),
+    index('card_recurrences_org_board_idx').on(t.organizationId, t.boardId),
   ]
 );

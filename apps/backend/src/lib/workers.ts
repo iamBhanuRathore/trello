@@ -11,6 +11,7 @@ import { startRetentionJob } from '../modules/audit/retention';
 import { startRefreshTokenCleanup } from '../modules/auth/cleanup';
 import { startScanWorker } from '../modules/media/scan';
 import { startMediaGC } from '../modules/media/gc';
+import { setupRecurrenceListeners, startRecurrenceWorker } from '../modules/recurrence/worker';
 import { logger } from './logger';
 
 /**
@@ -43,6 +44,7 @@ export class WorkerService {
     setupOutboundDispatcher(database);
     setupAutomationEngine(database);
     setupProjectAutomationEngine(database);
+    setupRecurrenceListeners(database);
 
     // 2. Start recurring background housekeeping intervals
     this.cleanupFns.push(startRetentionJob(database));
@@ -50,6 +52,7 @@ export class WorkerService {
     this.cleanupFns.push(startScanWorker(database));
     this.cleanupFns.push(startMediaGC(database));
     this.cleanupFns.push(startOutboundRunRetention(database));
+    this.cleanupFns.push(startRecurrenceWorker(database));
 
     logger.info({}, 'Background workers and event listeners initialized');
   }

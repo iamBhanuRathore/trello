@@ -22,6 +22,7 @@ import {
 } from '../../db/schema/index';
 import { resolvePriorityId, getDefaultPriorityId } from '../priorities/service';
 import { getCardCustomFieldValuesMap, listBoardCustomFields } from '../custom-fields/service';
+import { getRecurrencesByCardIds } from '../recurrence/queries';
 import { requireCardAccess } from './access';
 import { httpError } from '../organizations/service';
 import { clampLimit } from '../../lib/pagination';
@@ -616,6 +617,7 @@ export async function getCard(
       timeLogRows,
       customFieldDefs,
       customFieldValuesMap,
+      recurrenceMap,
     ] = await Promise.all([
       // Assignees (single primary assignee model)
       db
@@ -783,6 +785,7 @@ export async function getCard(
         .orderBy(desc(timeLogs.loggedDate), desc(timeLogs.createdAt)),
       listBoardCustomFields(db, organizationId, card.boardId),
       getCardCustomFieldValuesMap(db, organizationId, [id]),
+      getRecurrencesByCardIds(db, organizationId, [id]),
     ]);
 
     const stage = stageRows[0] || null;
@@ -834,6 +837,7 @@ export async function getCard(
       ...card,
       customFields: customFieldValuesMap.get(id) ?? {},
       customFieldDefinitions: customFieldDefs,
+      recurrence: recurrenceMap.get(id) ?? null,
       assignee: assignees[0] || null,
       assignees: assignees.slice(0, 1),
       participants,
@@ -923,7 +927,12 @@ export async function updateCard(db: Database, id: string, organizationId: strin
     eventBus.broadcast(`board:${boardId}`, 'card.updated', card);
     eventBus.emit('internal', {
       event: 'card.updated',
-      payload: { cardId: card.id, boardId },
+      payload: {
+        cardId: card.id,
+        boardId,
+        stageChanged: input?.stageId !== undefined,
+        stageId: card.stageId ?? null,
+      },
       actorId: 'system',
       organizationId,
     });
