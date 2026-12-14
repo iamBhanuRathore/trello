@@ -20,6 +20,9 @@ import {
   disableTwoFactor,
   computeTotpCode,
   totpStepAt,
+  listUserOrganizations,
+  switchOrganization,
+  createAdditionalOrganization,
 } from './service';
 import { deleteTestOrg, deleteTestUser, deleteTestUserTokens } from '../../test-utils';
 import { eq } from 'drizzle-orm';
@@ -269,5 +272,39 @@ describe('two-factor authentication lifecycle', () => {
       password: validSignUp.password,
     });
     expect(postDisable.user.twoFactorEnabled).toBe(false);
+  });
+});
+
+describe('multi-organization switching and creation', () => {
+  it('lists user orgs, creates a second org, pins getMe per org, and enforces active membership on switch', async () => {
+    const first = await signUp(db, validSignUp);
+    const second = await createAdditionalOrganization(db, first.user.id, {
+      organizationName: 'Second Workspace Corp',
+    });
+
+    try {
+      expect(second.organization.id).not.toBe(first.organization.id);
+      expect(second.user.organizationId).toBe(second.organization.id);
+      expect(second.user.organizationName).toBe('Second Workspace Corp');
+      expect(second.user.role).toBe('org_owner');
+
+      const orgs = await listUserOrganizations(db, first.user.id);
+      expect(orgs.map((o) => o.id)).toContain(first.organization.id);
+      expect(orgs.map((o) => o.id)).toContain(second.organization.id);
+
+      const meSecond = await getMe(db, first.user.id, second.organization.id);
+      expect(meSecond.organizationId).toBe(second.organization.id);
+      expect(meSecond.organizationName).toBe('Second Workspace Corp');
+
+      const switchedBack = await switchOrganization(db, first.user.id, first.organization.id);
+      expect(switchedBack.user.organizationId).toBe(first.organization.id);
+      expect(switchedBack.user.organizationName).toBe('Alice Corp');
+
+      await expect(
+        switchOrganization(db, first.user.id, '00000000-0000-4000-8000-000000000099')
+      ).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await deleteTestOrg(db, second.organization.id);
+    }
   });
 });

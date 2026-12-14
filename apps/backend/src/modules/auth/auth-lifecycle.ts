@@ -19,7 +19,7 @@ import {
 
 type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-async function createOrgWithOwnerInTx(
+export async function createOrgWithOwnerInTx(
   tx: DbTransaction,
   opts: { userId: string; orgName: string; orgSlug: string }
 ) {
@@ -64,7 +64,7 @@ async function createOrgWithOwnerInTx(
   return organization!;
 }
 
-async function bestEffortSeedTeamRoles(db: Database, organizationId: string) {
+export async function bestEffortSeedTeamRoles(db: Database, organizationId: string) {
   try {
     const { seedOrgTeamRoles } = await import('../roles/service');
     await seedOrgTeamRoles(db, organizationId);
@@ -79,7 +79,7 @@ async function bestEffortSeedTeamRoles(db: Database, organizationId: string) {
   }
 }
 
-async function resolveUniqueOrgSlug(db: Database, orgName: string): Promise<string> {
+export async function resolveUniqueOrgSlug(db: Database, orgName: string): Promise<string> {
   const base =
     orgName
       .toLowerCase()
@@ -164,6 +164,8 @@ export async function signUp(db: Database, input: SignUpInput, ctx: RefreshConte
       email: result.user.email,
       name: result.user.name,
       organizationId: result.organization.id,
+      organizationName: result.organization.name,
+      organizationSlug: result.organization.slug,
       role: 'org_owner',
       isPlatformAdmin: result.user.isPlatformAdmin ?? false,
       avatarUrl: result.user.avatarUrl ?? null,
@@ -283,6 +285,16 @@ export async function finalizePasswordSignIn(
   // Platform admins may sign into the super-admin portal without a tenant org;
   // regular users have an active membership enforced above.
   const organizationId = membership?.organizationId ?? '';
+  let orgMeta: { name: string; slug: string } | undefined;
+  if (organizationId) {
+    const [org] = await db
+      .select({ name: organizations.name, slug: organizations.slug })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId))
+      .limit(1);
+    orgMeta = org;
+  }
+
   const tokens = await issueTokenPair(db, user.id, organizationId, user.isPlatformAdmin, {
     userAgent: ctx.userAgent,
     ip: ctx.ip,
@@ -295,6 +307,8 @@ export async function finalizePasswordSignIn(
       email: user.email,
       name: user.name,
       organizationId,
+      organizationName: orgMeta?.name ?? null,
+      organizationSlug: orgMeta?.slug ?? null,
       role: membership?.role ?? null,
       avatarUrl: user.avatarUrl ?? null,
       isPlatformAdmin: user.isPlatformAdmin ?? false,
@@ -371,6 +385,8 @@ export async function createOrganizationForOnboarding(
       email: user.email,
       name: user.name,
       organizationId: organization.id,
+      organizationName: organization.name,
+      organizationSlug: organization.slug,
       role: 'org_owner',
       avatarUrl: user.avatarUrl ?? null,
       isPlatformAdmin: user.isPlatformAdmin ?? false,

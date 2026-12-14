@@ -8,6 +8,8 @@ interface User {
   name: string;
   email: string;
   organizationId: string;
+  organizationName?: string | null;
+  organizationSlug?: string | null;
   avatarUrl?: string;
   createdAt: string;
   isPlatformAdmin: boolean;
@@ -49,6 +51,8 @@ interface AuthState {
   authResolved: boolean;
   setPendingOnboarding: (pending: PendingOnboarding | null) => void;
   completeOrgRecovery: (organizationName: string) => Promise<void>;
+  switchOrganization: (organizationId: string) => Promise<void>;
+  createOrganization: (organizationName: string) => Promise<void>;
   login: (data: { user: User; accessToken: string; refreshToken: string }) => void;
   logout: () => void;
   checkAuth: () => Promise<void>;
@@ -143,6 +147,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     const res = await api.post('/auth/recover-org', {
       onboardingToken: pending.onboardingToken,
+      organizationName: organizationName.trim(),
+    });
+    get().login(res.data);
+  },
+  switchOrganization: async (organizationId) => {
+    const res = await api.post('/auth/switch-org', { organizationId });
+    get().login(res.data);
+  },
+  createOrganization: async (organizationName) => {
+    const res = await api.post('/auth/organizations', {
       organizationName: organizationName.trim(),
     });
     get().login(res.data);

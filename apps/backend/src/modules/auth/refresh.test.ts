@@ -21,7 +21,10 @@ import {
   changePassword,
   issueTokenPair,
   refreshReuseWindow,
+  createAdditionalOrganization,
 } from './service';
+import { verifyAccessToken } from '../../middleware/auth';
+import { and } from 'drizzle-orm';
 import { deleteTestOrg, deleteTestUser, deleteTestUserTokens } from '../../test-utils';
 
 const TEST_DB_URL =
@@ -229,5 +232,31 @@ describe('absolute expiry + revocation', () => {
     await expect(refreshTokens(db, a.refreshToken)).rejects.toMatchObject({ status: 401 });
     const b2 = await refreshTokens(db, b.refreshToken);
     expect(b2.accessToken).toBeString();
+  });
+
+  it('pins rotated refresh tokens to the switched organization and burns the chain if removed from that org', async () => {
+    const first = await signUp(db, validSignUp);
+    const second = await createAdditionalOrganization(db, first.user.id, {
+      organizationName: 'Pinned Refresh Org',
+    });
+
+    try {
+      const rotated = await refreshTokens(db, second.refreshToken);
+      const claims = await verifyAccessToken(rotated.accessToken);
+      expect(claims.organizationId).toBe(second.organization.id);
+
+      // Removing membership from the second org must burn its chain with 403, not fall back to org #1.
+      await db
+        .delete(schema.organizationMembers)
+        .where(
+          and(
+            eq(schema.organizationMembers.userId, first.user.id),
+            eq(schema.organizationMembers.organizationId, second.organization.id)
+          )
+        );
+      await expect(refreshTokens(db, rotated.refreshToken)).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await deleteTestOrg(db, second.organization.id);
+    }
   });
 });

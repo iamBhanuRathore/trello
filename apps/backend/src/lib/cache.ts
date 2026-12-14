@@ -348,14 +348,37 @@ export async function invalidateTTL(key: string): Promise<void> {
   }
 }
 
-export function userCacheKey(userId: string): string {
-  // v2: payload includes permissions[] — pre-deploy entries lack the field and
-  // must never be served, so the version bump orphans them (TTL expiry cleans up).
-  return `u:v2:${userId}`;
+export function userVersionKey(userId: string): string {
+  return `u:ver:${userId}`;
+}
+
+export async function getUserCacheVersion(userId: string): Promise<number> {
+  const redis = redisOrNull();
+  if (!redis) return 0;
+  try {
+    const raw = await redis.get(userVersionKey(userId));
+    return raw ? Number(raw) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function userCacheKey(userId: string, organizationId = '', version = 0): string {
+  // v3 namespaces `/auth/me` by active organization + per-user invalidation version.
+  return `u:v3:${userId}:${organizationId || 'none'}:v${version}`;
 }
 
 export async function bumpUserCache(userId: string): Promise<void> {
-  await invalidateTTL(userCacheKey(userId));
+  const redis = redisOrNull();
+  if (redis) {
+    try {
+      await redis.incr(userVersionKey(userId));
+      await redis.expire(userVersionKey(userId), 120);
+    } catch {
+      // Best-effort.
+    }
+  }
+  await invalidateTTL(`u:v2:${userId}`);
 }
 
 /** Bump a card version (invalidates the single-card cache). */

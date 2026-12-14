@@ -2175,3 +2175,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Rendering `<img src="data:image/png;base64,...">` (rejected: conflicts with strict CSP `img-src`); trusting an external QR image API (rejected: leaks raw TOTP secrets to third-party servers); allowing TOTP setup to write directly into active `twoFactorSecret` (rejected: mid-setup failures could leave incomplete secrets).
 
 **Consequences.** Any user can protect password logins with 1Password / Google Authenticator / Authy and 8 single-use backup codes without third-party MFA vendor dependencies; WorkOS Enterprise SSO continues delegating MFA policy to the enterprise IdP.
+
+## 2026-12-14 (11) — Multi-Org Sessions: Org-Pinned `refresh_tokens`, Versioned `/auth/me` Cache, and `/` Reset
+
+**Context:** Multi-organization members previously had no way to list organizations, switch tenants, or create another org in-app, and both `loadMe` (`auth-user.ts`) and `assertRefreshGate` (`auth-tokens.ts`) queried `.limit(1)` membership rows — which would silently revert a switched user's `/auth/me` or refreshed JWT back to their first organization.
+
+**Decision:**
+
+1. **Pin `organization_id` on `refresh_tokens` (`0049_peaceful_black_tom.sql`) and reject cross-org silent failover.** Both sliding rotation (`rotated`) and concurrent grace siblings (`claimed`) read `refresh_tokens.organization_id`, pass it into `assertRefreshGate`, and propagate it to `mintRefreshChild`. If a user is deactivated or removed from that pinned org, rotation fails closed (`403` + burn family) rather than silently falling over to another organization.
+2. **Versioned per-org `/auth/me` cache (`u:v3:<userId>:<orgId>:v<ver>`).** Using a monotonically incremented per-user version counter in `bumpUserCache(userId)` invalidates every cached org profile for that user in O(1) while guaranteeing reloads (`GET /v1/auth/me`) return the active token org's name, role, and permissions.
+3. **Clear client session caches and redirect to `/` on switch/create.** `switchOrganization` and `createOrganization` delegate through `authStore.login()`, resetting React Query + chat state and navigating to `/` so entity IDs from the previous tenant don't 404.
+
+**Alternatives considered.** Reusing first-active-membership fallback on refresh (rejected: silently changes the active tenant mid-session); staying on the current deep URL after switching orgs (rejected: board/project IDs are tenant-scoped and 404 across orgs).
+
+**Consequences.** Multi-org users can switch cleanly across organizations and spin up new Free-tier orgs from `AppSidebar` with zero cross-tenant state or cache drift.

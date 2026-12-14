@@ -1,19 +1,22 @@
 import { eq, and, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/index';
-import { users, organizationMembers } from '../../db/schema/index';
-import { cachedTTL, userCacheKey, bumpUserCache } from '../../lib/cache';
+import { users, organizationMembers, organizations } from '../../db/schema/index';
+import { cachedTTL, userCacheKey, getUserCacheVersion, bumpUserCache } from '../../lib/cache';
 import { httpError } from './auth-common';
 import { revokeAllUserSessions } from './auth-tokens';
 import { emitUserEvent } from '../../lib/user-events';
 
 // ─── getMe ────────────────────────────────────────────────────────────────────
-export async function getMe(db: Database, userId: string) {
+export async function getMe(db: Database, userId: string, organizationId = '') {
   // Hot app-load read (fired 2× on boot via StrictMode): 1 Redis RTT on hit.
-  const { data } = await cachedTTL(userCacheKey(userId), 60, () => loadMe(db, userId));
+  const version = await getUserCacheVersion(userId);
+  const { data } = await cachedTTL(userCacheKey(userId, organizationId, version), 60, () =>
+    loadMe(db, userId, organizationId)
+  );
   return data;
 }
 
-async function loadMe(db: Database, userId: string) {
+async function loadMe(db: Database, userId: string, requestedOrgId = '') {
   const [user] = await db
     .select({
       id: users.id,
@@ -40,19 +43,28 @@ async function loadMe(db: Database, userId: string) {
     throw httpError(403, 'Your account has been deactivated.');
   }
 
-  // Find the user's active organization membership
-  const [membership] = await db
+  // Find the membership matching the active token's organizationId (or fallback when empty for platform admins)
+  const memberships = await db
     .select({
       organizationId: organizationMembers.organizationId,
       role: organizationMembers.role,
       status: organizationMembers.status,
+      organizationName: organizations.name,
+      organizationSlug: organizations.slug,
     })
     .from(organizationMembers)
-    .where(and(eq(organizationMembers.userId, userId), isNull(organizationMembers.deletedAt)))
-    .limit(1);
+    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+    .where(and(eq(organizationMembers.userId, userId), isNull(organizationMembers.deletedAt)));
+
+  const membership = requestedOrgId
+    ? memberships.find((m) => m.organizationId === requestedOrgId)
+    : (memberships.find((m) => m.status === 'active') ?? memberships[0]);
 
   if (membership && membership.status === 'deactivated') {
     throw httpError(403, 'Your account in this organization has been deactivated.');
+  }
+  if (requestedOrgId && !membership && !user.isPlatformAdmin) {
+    throw httpError(403, 'You do not have an active membership in this organization.');
   }
 
   const hasPassword = Boolean(user.passwordHash && user.passwordHash.trim().length > 0);
@@ -78,6 +90,8 @@ async function loadMe(db: Database, userId: string) {
     createdAt: user.createdAt,
     hasPassword,
     organizationId: membership?.organizationId ?? null,
+    organizationName: membership?.organizationName ?? null,
+    organizationSlug: membership?.organizationSlug ?? null,
     role: membership?.role ?? null,
     status: membership?.status ?? 'active',
     permissions: permissionList,
@@ -91,7 +105,12 @@ export interface UpdateProfileInput {
   timezone?: string | null;
 }
 
-export async function updateProfile(db: Database, userId: string, input: UpdateProfileInput) {
+export async function updateProfile(
+  db: Database,
+  userId: string,
+  input: UpdateProfileInput,
+  organizationId = ''
+) {
   const updateData: Record<string, any> = {};
   if (input.name !== undefined && input.name.trim()) updateData.name = input.name.trim();
   if (input.avatarUrl !== undefined) updateData.avatarUrl = input.avatarUrl;
@@ -112,7 +131,7 @@ export async function updateProfile(db: Database, userId: string, input: UpdateP
   }
 
   await bumpUserCache(userId);
-  return await getMe(db, userId);
+  return await getMe(db, userId, organizationId);
 }
 
 // ─── changePassword ────────────────────────────────────────────────────────

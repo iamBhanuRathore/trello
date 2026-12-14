@@ -15,6 +15,9 @@ import {
   getInvitationInfo,
   acceptInvitation,
   createOrganizationForOnboarding,
+  listUserOrganizations,
+  switchOrganization,
+  createAdditionalOrganization,
   getTwoFactorStatus,
   beginTwoFactorSetup,
   confirmTwoFactorSetup,
@@ -387,7 +390,7 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
     '/me',
     async ({ user, set }) => {
       try {
-        return await getMe(db, user.userId);
+        return await getMe(db, user.userId, user.organizationId);
       } catch (err: unknown) {
         return handleRouteError(err, set);
       }
@@ -402,7 +405,7 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
     '/profile',
     async ({ user, body, set }) => {
       try {
-        return await updateProfile(db, user.userId, body);
+        return await updateProfile(db, user.userId, body, user.organizationId);
       } catch (err: unknown) {
         return handleRouteError(err, set);
       }
@@ -533,5 +536,79 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
         code: t.String({ minLength: 4, maxLength: 32 }),
       }),
       detail: { summary: 'Disable two-factor authentication for the authenticated user' },
+    }
+  )
+
+  // GET /v1/auth/organizations
+  .get(
+    '/organizations',
+    async ({ user, set }) => {
+      try {
+        return await listUserOrganizations(db, user.userId);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      detail: { summary: 'List active organizations the authenticated user belongs to' },
+    }
+  )
+
+  // POST /v1/auth/switch-org
+  .post(
+    '/switch-org',
+    async ({ user, body, set, request }) => {
+      try {
+        const result = await switchOrganization(
+          db,
+          user.userId,
+          body.organizationId,
+          refreshContext(request)
+        );
+        set.headers['Set-Cookie'] = refreshCookieHeader(
+          result.refreshToken,
+          result.user.isPlatformAdmin
+        );
+        return result;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        organizationId: t.String({ minLength: 1 }),
+      }),
+      detail: {
+        summary: 'Switch active organization session cleanly with pinned JWT & refresh family',
+      },
+    }
+  )
+
+  // POST /v1/auth/organizations
+  .post(
+    '/organizations',
+    async ({ user, body, set, request }) => {
+      try {
+        const result = await createAdditionalOrganization(
+          db,
+          user.userId,
+          body,
+          refreshContext(request)
+        );
+        set.headers['Set-Cookie'] = refreshCookieHeader(
+          result.refreshToken,
+          result.user.isPlatformAdmin
+        );
+        set.status = 201;
+        return result;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        organizationName: t.String({ minLength: 2, maxLength: 120 }),
+      }),
+      detail: { summary: 'Create a new organization for the current user and switch into it' },
     }
   );

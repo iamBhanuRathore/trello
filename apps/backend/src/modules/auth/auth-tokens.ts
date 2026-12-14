@@ -50,6 +50,7 @@ export async function issueTokenPair(
 
   await db.insert(refreshTokensTable).values({
     userId,
+    organizationId: organizationId || null,
     tokenHash: hashToken(rawRefreshToken),
     expiresAt,
     absoluteExpiresAt,
@@ -97,14 +98,16 @@ export async function refreshTokens(db: Database, rawToken: string, ctx: Refresh
     .returning({
       familyId: refreshTokensTable.familyId,
       userId: refreshTokensTable.userId,
+      organizationId: refreshTokensTable.organizationId,
       absoluteExpiresAt: refreshTokensTable.absoluteExpiresAt,
     });
 
   if (rotated.length > 0) {
     const r = rotated[0]!;
-    const gate = await assertRefreshGate(db, r.userId, r.familyId);
+    const gate = await assertRefreshGate(db, r.userId, r.familyId, r.organizationId);
     const child = await mintRefreshChild(db, {
       userId: r.userId,
+      organizationId: gate.organizationId || null,
       familyId: r.familyId,
       absoluteExpiresAt: r.absoluteExpiresAt,
       parentHash: tokenHash,
@@ -165,13 +168,15 @@ export async function refreshTokens(db: Database, rawToken: string, ctx: Refresh
       .returning({
         familyId: refreshTokensTable.familyId,
         userId: refreshTokensTable.userId,
+        organizationId: refreshTokensTable.organizationId,
         absoluteExpiresAt: refreshTokensTable.absoluteExpiresAt,
       });
     if (claimed.length > 0) {
       const c = claimed[0]!;
-      const gate = await assertRefreshGate(db, c.userId, c.familyId);
+      const gate = await assertRefreshGate(db, c.userId, c.familyId, c.organizationId);
       const sibling = await mintRefreshChild(db, {
         userId: c.userId,
+        organizationId: gate.organizationId || null,
         familyId: c.familyId,
         absoluteExpiresAt: c.absoluteExpiresAt,
         parentHash: tokenHash,
@@ -206,6 +211,7 @@ async function mintRefreshChild(
   db: Database,
   input: {
     userId: string;
+    organizationId: string | null;
     familyId: string;
     absoluteExpiresAt: Date;
     parentHash: string;
@@ -222,6 +228,7 @@ async function mintRefreshChild(
   const raw = randomBytes(48).toString('hex');
   await db.insert(refreshTokensTable).values({
     userId: input.userId,
+    organizationId: input.organizationId,
     tokenHash: hashToken(raw),
     expiresAt,
     absoluteExpiresAt: input.absoluteExpiresAt,
@@ -238,7 +245,12 @@ async function mintRefreshChild(
  * membership must not be deactivated. On gate failure the family burns so a
  * removed user keeps no usable refresh chain.
  */
-async function assertRefreshGate(db: Database, userId: string, familyId: string) {
+async function assertRefreshGate(
+  db: Database,
+  userId: string,
+  familyId: string,
+  expectedOrganizationId?: string | null
+) {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw httpError(401, 'Invalid or expired refresh token');
   if (user.deactivatedAt) {
@@ -252,6 +264,23 @@ async function assertRefreshGate(db: Database, userId: string, familyId: string)
     })
     .from(organizationMembers)
     .where(and(eq(organizationMembers.userId, user.id), isNull(organizationMembers.deletedAt)));
+
+  // When a refresh family is pinned to a specific org (standard login & org switch),
+  // strictly verify membership in THAT organization — never silently fail over to another tenant.
+  if (expectedOrganizationId) {
+    const pinned = memberships.find((m) => m.organizationId === expectedOrganizationId);
+    if (!pinned || pinned.status !== 'active') {
+      await burnRefreshFamily(db, familyId);
+      throw httpError(
+        403,
+        pinned?.status === 'deactivated'
+          ? 'Your account in this organization has been deactivated.'
+          : 'You are no longer an active member of this organization.'
+      );
+    }
+    return { user, organizationId: pinned.organizationId };
+  }
+
   const activeMembership = memberships.find((m) => m.status === 'active');
   if (!activeMembership) {
     if (memberships.some((m) => m.status === 'deactivated')) {

@@ -54,6 +54,7 @@ import { useOpenCreateWorkspace } from './workspaces/GlobalCreateWorkspaceDialog
 import { usePermissions } from '../hooks/usePermissions';
 import { useMyTasksSummary } from '../hooks/useMyTasksSummary';
 import { UserProfileDropdown } from './UserProfileDropdown';
+import { OrgSwitcher } from './OrgSwitcher';
 import { getInitials } from '../utils/avatar';
 
 interface AppSidebarProps {
@@ -238,14 +239,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       >
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-2">
-            <Link
-              to="/"
-              onClick={handleNavClick}
-              title="Boardly — All Workspaces"
-              className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-xs hover:scale-105 transition-transform"
-            >
-              <LayoutDashboard className="w-4 h-4" />
-            </Link>
+            <OrgSwitcher isCollapsed onSwitched={handleNavClick} />
             <button
               type="button"
               onClick={triggerSearchPalette}
@@ -257,26 +251,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <Link to="/" onClick={handleNavClick} className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                  <LayoutDashboard className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-sm tracking-tight text-sidebar-foreground truncate">
-                      Boardly
-                    </span>
-                    <span className="text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.2 rounded-md bg-primary/10 text-primary border border-primary/20">
-                      Pro
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">
-                    {user?.organizationId ? 'Active Workspace' : 'Personal Hub'}
-                  </p>
-                </div>
-              </Link>
-            </div>
+            <OrgSwitcher isCollapsed={false} onSwitched={handleNavClick} />
 
             {/* Expanded Search Bar */}
             <button
