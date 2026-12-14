@@ -13,7 +13,7 @@ export const TaskCustomFieldsCard: React.FC<TaskCustomFieldsCardProps> = ({
 }) => {
   return (
     <div
-      id="section-custom-fields"
+      id="section-task-metadata-summary"
       className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card shadow-2xs space-y-3"
     >
       <div className="flex items-center gap-2">

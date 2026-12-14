@@ -1,15 +1,22 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { KanbanCardView } from './KanbanCardView';
+import type { CustomFieldDefinition } from '@boardly/shared-types';
 import type { KanbanCard } from './types';
 
 interface SortableCardProps {
   card: KanbanCard;
+  customFieldDefinitions?: CustomFieldDefinition[];
   isDraggingActive: boolean;
   onClick: () => void;
 }
 
-export function SortableCard({ card, isDraggingActive, onClick }: SortableCardProps) {
+export function SortableCard({
+  card,
+  customFieldDefinitions,
+  isDraggingActive,
+  onClick,
+}: SortableCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: {
@@ -32,6 +39,7 @@ export function SortableCard({ card, isDraggingActive, onClick }: SortableCardPr
     <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
       <KanbanCardView
         card={card}
+        customFieldDefinitions={customFieldDefinitions}
         isDragging={isDragging}
         isDraggingActive={isDraggingActive}
         onClick={onClick}

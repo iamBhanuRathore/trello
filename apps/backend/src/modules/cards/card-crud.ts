@@ -21,6 +21,7 @@ import {
   priorities,
 } from '../../db/schema/index';
 import { resolvePriorityId, getDefaultPriorityId } from '../priorities/service';
+import { getCardCustomFieldValuesMap, listBoardCustomFields } from '../custom-fields/service';
 import { requireCardAccess } from './access';
 import { httpError } from '../organizations/service';
 import { clampLimit } from '../../lib/pagination';
@@ -613,6 +614,8 @@ export async function getCard(
       subtaskRows,
       subtaskAssigneeRows,
       timeLogRows,
+      customFieldDefs,
+      customFieldValuesMap,
     ] = await Promise.all([
       // Assignees (single primary assignee model)
       db
@@ -778,6 +781,8 @@ export async function getCard(
         .innerJoin(users, eq(timeLogs.userId, users.id))
         .where(and(eq(timeLogs.cardId, id), isNull(timeLogs.deletedAt)))
         .orderBy(desc(timeLogs.loggedDate), desc(timeLogs.createdAt)),
+      listBoardCustomFields(db, organizationId, card.boardId),
+      getCardCustomFieldValuesMap(db, organizationId, [id]),
     ]);
 
     const stage = stageRows[0] || null;
@@ -827,6 +832,8 @@ export async function getCard(
 
     return {
       ...card,
+      customFields: customFieldValuesMap.get(id) ?? {},
+      customFieldDefinitions: customFieldDefs,
       assignee: assignees[0] || null,
       assignees: assignees.slice(0, 1),
       participants,

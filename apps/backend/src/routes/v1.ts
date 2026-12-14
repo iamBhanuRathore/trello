@@ -26,6 +26,7 @@ import { timeTrackingRoutes } from '../modules/timetracking/routes';
 import { importerRoutes } from '../modules/importers/routes';
 import { roleRoutes } from '../modules/roles/routes';
 import { componentRoutes } from '../modules/components/routes';
+import { customFieldRoutes } from '../modules/custom-fields/routes';
 import { priorityRoutes } from '../modules/priorities/routes';
 import { auditRoutes } from '../modules/audit/routes';
 import { docRoutes } from '../modules/docs/routes';
@@ -79,6 +80,7 @@ export const v1Routes = new Elysia()
   .use(sprintRoutes)
   .use(phaseRoutes)
   .use(componentRoutes)
+  .use(customFieldRoutes)
   .use(priorityRoutes)
 
   // ── Realtime, Presence & Communication ──

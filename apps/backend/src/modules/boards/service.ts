@@ -1,5 +1,6 @@
-import { eq, and, isNull, inArray, gt, sql } from 'drizzle-orm';
+import { eq, and, asc, isNull, inArray, gt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index';
+import type { CustomFieldDefinition, CustomFieldValue } from '@boardly/shared-types';
 import {
   boards,
   lists,
@@ -19,6 +20,8 @@ import {
   boardMembers,
   automations,
   intakeForms,
+  customFieldDefinitions,
+  cardCustomFieldValues,
   users,
   stages,
   priorities,
@@ -189,6 +192,7 @@ export interface BoardFullList {
 export interface BoardFull {
   board: typeof boards.$inferSelect;
   lists: BoardFullList[];
+  customFieldDefinitions: CustomFieldDefinition[];
   /** Highest `change_seq` in this payload — the client's starting feed cursor. */
   changeCursor: number;
 }
@@ -352,14 +356,44 @@ async function loadBoardFull(
     .limit(1);
   if (!board) throw httpError(404, 'Board not found');
 
-  const listRows = await db
-    .select()
-    .from(lists)
-    .where(and(eq(lists.boardId, boardId), eq(lists.isArchived, false), isNull(lists.deletedAt)))
-    .orderBy(lists.position);
+  const [listRows, fieldDefRows] = await Promise.all([
+    db
+      .select()
+      .from(lists)
+      .where(and(eq(lists.boardId, boardId), eq(lists.isArchived, false), isNull(lists.deletedAt)))
+      .orderBy(lists.position),
+    db
+      .select()
+      .from(customFieldDefinitions)
+      .where(
+        and(
+          eq(customFieldDefinitions.organizationId, organizationId),
+          isNull(customFieldDefinitions.deletedAt),
+          or(eq(customFieldDefinitions.boardId, boardId), isNull(customFieldDefinitions.boardId))
+        )
+      )
+      .orderBy(asc(customFieldDefinitions.position), asc(customFieldDefinitions.createdAt)),
+  ]);
 
-  if (listRows.length === 0)
-    return { board, lists: [], changeCursor: await currentChangeCursor(db) };
+  const mappedFieldDefs: CustomFieldDefinition[] = fieldDefRows.map((d) => ({
+    id: d.id,
+    organizationId: d.organizationId,
+    boardId: d.boardId ?? null,
+    name: d.name,
+    type: d.type,
+    options: Array.isArray(d.options) ? d.options : [],
+    showOnCard: d.showOnCard,
+    position: d.position,
+  }));
+
+  if (listRows.length === 0) {
+    return {
+      board,
+      lists: [],
+      customFieldDefinitions: mappedFieldDefs,
+      changeCursor: await currentChangeCursor(db),
+    };
+  }
   const listIds = listRows.map((l) => l.id);
 
   const cardRows = await db
@@ -375,6 +409,7 @@ async function loadBoardFull(
     return {
       board,
       lists: listRows.map((l) => ({ ...l, cards: [] })),
+      customFieldDefinitions: mappedFieldDefs,
       changeCursor: Math.max(0, ...listRows.map((l) => l.changeSeq)),
     };
   }
@@ -389,6 +424,7 @@ async function loadBoardFull(
     commentRows,
     attachmentRows,
     priorityRows,
+    customFieldValueRows,
   ] = await Promise.all([
     db
       .select({
@@ -445,6 +481,23 @@ async function loadBoardFull(
           .from(priorities)
           .where(inArray(priorities.id, priorityIds))
       : Promise.resolve([] as { id: string; name: string; color: string }[]),
+    mappedFieldDefs.length > 0
+      ? db
+          .select({
+            cardId: cardCustomFieldValues.cardId,
+            fieldId: cardCustomFieldValues.fieldId,
+            value: cardCustomFieldValues.value,
+          })
+          .from(cardCustomFieldValues)
+          .where(
+            and(
+              eq(cardCustomFieldValues.organizationId, organizationId),
+              inArray(cardCustomFieldValues.cardId, cardIds)
+            )
+          )
+      : Promise.resolve(
+          [] as { cardId: string; fieldId: string; value: CustomFieldValue | null }[]
+        ),
   ]);
 
   const assigneesByCard = new Map<string, any>();
@@ -480,6 +533,13 @@ async function loadBoardFull(
   attachmentRows.forEach((a) =>
     attachmentsCount.set(a.cardId, (attachmentsCount.get(a.cardId) || 0) + 1)
   );
+  const customFieldsByCard = new Map<string, Record<string, CustomFieldValue>>();
+  customFieldValueRows.forEach((row) => {
+    if (row.value === null || row.value === undefined) return;
+    const map = customFieldsByCard.get(row.cardId) ?? {};
+    map[row.fieldId] = row.value;
+    customFieldsByCard.set(row.cardId, map);
+  });
 
   const enrichedByList = new Map<string, any[]>();
   for (const card of cardRows) {
@@ -496,6 +556,7 @@ async function loadBoardFull(
       checklistDone: stats.done,
       commentsCount: commentsCount.get(card.id) || 0,
       attachmentsCount: attachmentsCount.get(card.id) || 0,
+      customFields: customFieldsByCard.get(card.id) ?? {},
     };
     const arr = enrichedByList.get(card.listId) ?? [];
     arr.push(enriched);
@@ -505,6 +566,7 @@ async function loadBoardFull(
   return {
     board,
     lists: listRows.map((l) => ({ ...l, cards: enrichedByList.get(l.id) ?? [] })),
+    customFieldDefinitions: mappedFieldDefs,
     // The payload already carries every row, so the cursor is free here — no
     // extra round-trip to seed the client's feed position.
     changeCursor: Math.max(

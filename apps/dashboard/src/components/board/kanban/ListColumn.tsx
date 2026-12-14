@@ -38,10 +38,12 @@ import {
   CARD_ESTIMATED_HEIGHT,
   VIRTUALIZE_THRESHOLD,
 } from './types';
+import type { CustomFieldDefinition } from '@boardly/shared-types';
 
 interface ListColumnProps {
   list: KanbanList;
   boardId: string;
+  customFieldDefinitions?: CustomFieldDefinition[];
   isDraggingActive: boolean;
   onAddCard: (listId: string, card: KanbanCard) => void;
   onReplaceCard: (listId: string, tempId: string, serverCard: KanbanCard) => void;
@@ -62,6 +64,7 @@ interface ListColumnProps {
 export const ListColumn = memo(function ListColumn({
   list,
   boardId,
+  customFieldDefinitions,
   isDraggingActive,
   onAddCard,
   onReplaceCard,
@@ -398,6 +401,7 @@ export const ListColumn = memo(function ListColumn({
                   >
                     <SortableCard
                       card={card}
+                      customFieldDefinitions={customFieldDefinitions}
                       isDraggingActive={isDraggingActive}
                       onClick={() => onCardClick(card.id)}
                     />
@@ -411,6 +415,7 @@ export const ListColumn = memo(function ListColumn({
                 <SortableCard
                   key={card.id}
                   card={card}
+                  customFieldDefinitions={customFieldDefinitions}
                   isDraggingActive={isDraggingActive}
                   onClick={() => onCardClick(card.id)}
                 />

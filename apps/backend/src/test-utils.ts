@@ -142,6 +142,9 @@ export async function deleteTestOrg(db: Database, orgId: string): Promise<void> 
     .update(schema.cards)
     .set({ parentCardId: null })
     .where(eq(schema.cards.organizationId, orgId));
+  await db
+    .delete(schema.cardCustomFieldValues)
+    .where(eq(schema.cardCustomFieldValues.organizationId, orgId));
   await db.delete(schema.cards).where(eq(schema.cards.organizationId, orgId));
 
   // ─── Boards / lists / labels ─────────────────────────────────────────────
@@ -153,6 +156,9 @@ export async function deleteTestOrg(db: Database, orgId: string): Promise<void> 
   await db.delete(schema.components).where(inArray(schema.components.boardId, orgBoards));
   await db.delete(schema.assignmentRules).where(inArray(schema.assignmentRules.boardId, orgBoards));
   await db.delete(schema.installedApps).where(inArray(schema.installedApps.boardId, orgBoards));
+  await db
+    .delete(schema.customFieldDefinitions)
+    .where(eq(schema.customFieldDefinitions.organizationId, orgId));
   await db.delete(schema.boards).where(eq(schema.boards.organizationId, orgId));
 
   // ─── Docs / forms (parents follow their card leaves) ─────────────────────

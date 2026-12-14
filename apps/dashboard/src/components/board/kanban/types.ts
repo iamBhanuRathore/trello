@@ -1,4 +1,5 @@
 import { defaultDropAnimationSideEffects, type DropAnimation } from '@dnd-kit/core';
+import type { CustomFieldValue } from '@boardly/shared-types';
 
 export interface KanbanCard {
   id: string;
@@ -23,6 +24,7 @@ export interface KanbanCard {
   checklistDone?: number;
   commentsCount?: number;
   attachmentsCount?: number;
+  customFields?: Record<string, CustomFieldValue>;
 }
 
 export interface KanbanList {

@@ -4,10 +4,16 @@ import { Eye, AlertCircle, Calendar, CheckSquare, MessageSquare, Paperclip } fro
 import { isPast } from 'date-fns';
 import { PriorityBadge } from '../PriorityBadge';
 import { CardHoverPreviewPortal } from './CardHoverPreviewPortal';
+import {
+  formatCustomFieldDisplay,
+  MAX_KANBAN_CUSTOM_FIELD_BADGES,
+  type CustomFieldDefinition,
+} from '@boardly/shared-types';
 import type { KanbanCard } from './types';
 
 interface KanbanCardViewProps {
   card: KanbanCard;
+  customFieldDefinitions?: CustomFieldDefinition[];
   isDragging?: boolean;
   isOverlay?: boolean;
   isDraggingActive?: boolean;
@@ -16,6 +22,7 @@ interface KanbanCardViewProps {
 
 export const KanbanCardView = memo(function KanbanCardView({
   card,
+  customFieldDefinitions,
   isDragging = false,
   isOverlay = false,
   isDraggingActive = false,
@@ -183,6 +190,59 @@ export const KanbanCardView = memo(function KanbanCardView({
               )}
             </div>
           )}
+
+          {/* Custom Field Badges — capped cleanly to avoid column height bloat */}
+          {(() => {
+            if (!customFieldDefinitions?.length || !card.customFields) return null;
+            const visibleBadges: { id: string; label: string; color?: string }[] = [];
+            for (const def of customFieldDefinitions) {
+              if (!def.showOnCard) continue;
+              const formatted = formatCustomFieldDisplay(def, card.customFields[def.id]);
+              if (!formatted) continue;
+              visibleBadges.push({
+                id: def.id,
+                label: formatted.label,
+                color: formatted.color,
+              });
+            }
+            if (visibleBadges.length === 0) return null;
+            return (
+              <div
+                className="flex items-center gap-1 flex-wrap"
+                data-testid="card-custom-field-badges"
+              >
+                {visibleBadges.slice(0, MAX_KANBAN_CUSTOM_FIELD_BADGES).map((badge) => (
+                  <span
+                    key={badge.id}
+                    title={badge.label}
+                    className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted/80 text-foreground/85 border border-border/60 max-w-[160px] truncate"
+                    style={
+                      badge.color
+                        ? {
+                            backgroundColor: `${badge.color}18`,
+                            color: badge.color,
+                            borderColor: `${badge.color}35`,
+                          }
+                        : undefined
+                    }
+                  >
+                    {badge.label}
+                  </span>
+                ))}
+                {visibleBadges.length > MAX_KANBAN_CUSTOM_FIELD_BADGES && (
+                  <span
+                    title={visibleBadges
+                      .slice(MAX_KANBAN_CUSTOM_FIELD_BADGES)
+                      .map((b) => b.label)
+                      .join(' • ')}
+                    className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border/50"
+                  >
+                    +{visibleBadges.length - MAX_KANBAN_CUSTOM_FIELD_BADGES} more
+                  </span>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Bottom Row: Metadata Badges & Assignee Avatar */}
           <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px] text-muted-foreground gap-2">

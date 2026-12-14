@@ -12,7 +12,16 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@boardly/ui/dropdown-menu';
-import { Plus, Workflow, FileText, Settings, Trash2, Edit2, AlertTriangle } from 'lucide-react';
+import {
+  Plus,
+  Workflow,
+  FileText,
+  Settings,
+  Trash2,
+  Edit2,
+  AlertTriangle,
+  LayoutGrid,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getApiErrorMessage } from '../../../lib/api';
 import { useDialogClose } from '../../../hooks/useDialogClose';
@@ -31,6 +40,7 @@ interface BoardHeaderProps {
   onCreateTask: () => void;
   onOpenForms: () => void;
   onOpenAutomations: () => void;
+  onOpenCustomFields?: () => void;
 }
 
 export function BoardHeader({
@@ -40,6 +50,7 @@ export function BoardHeader({
   onCreateTask,
   onOpenForms,
   onOpenAutomations,
+  onOpenCustomFields,
 }: BoardHeaderProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -165,15 +176,25 @@ export function BoardHeader({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               {canUpdateBoard && (
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-xs"
-                  onClick={() => {
-                    setEditBoardName(board?.name || '');
-                    setIsEditingBoard(true);
-                  }}
-                >
-                  <Edit2 className="w-3.5 h-3.5 text-muted-foreground" /> Rename Board
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    onClick={() => {
+                      setEditBoardName(board?.name || '');
+                      setIsEditingBoard(true);
+                    }}
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-muted-foreground" /> Rename Board
+                  </DropdownMenuItem>
+                  {onOpenCustomFields && (
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 text-xs"
+                      onClick={onOpenCustomFields}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" /> Custom Fields
+                    </DropdownMenuItem>
+                  )}
+                </>
               )}
               {canUpdateBoard && canDeleteBoard && <DropdownMenuSeparator />}
               {canDeleteBoard && (

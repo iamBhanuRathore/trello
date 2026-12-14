@@ -2189,3 +2189,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Reusing first-active-membership fallback on refresh (rejected: silently changes the active tenant mid-session); staying on the current deep URL after switching orgs (rejected: board/project IDs are tenant-scoped and 404 across orgs).
 
 **Consequences.** Multi-org users can switch cleanly across organizations and spin up new Free-tier orgs from `AppSidebar` with zero cross-tenant state or cache drift.
+
+## 2026-12-14 (12) — Custom Fields Engine: Relational Value Storage, Route Param Alignment & Pure Validators
+
+**Context:** `apps/backend/src/db/patch.ts` already runs an idempotent `ALTER TABLE "cards" ADD COLUMN IF NOT EXISTS "custom_fields" jsonb;` outside Drizzle Kit migration snapshots, and `TaskDetailView` had an unbacked `Custom fields` anchor/button slot in `TaskActionRibbon`. Adding `custom_fields` into Drizzle schema directly would risk schema-drift or SQL migration collision between fresh CI DBs and patched dev DBs.
+
+**Decision:**
+
+1. **Relational `card_custom_field_values` table (`0050_fine_agent_brand.sql`) instead of `cards.custom_fields`.** Definitions live in `custom_field_definitions` (board-scoped `board_id` or org-wide `board_id = null` gated on `org.update`) and typed card values live in `card_custom_field_values` (`(card_id, field_id)` PK with `ON DELETE CASCADE`), keeping Drizzle snapshots collision-free while batch-hydrating `customFields` + `customFieldDefinitions` cleanly in `loadBoardFull` and `getCard`.
+2. **Cap visible Kanban card pills at `MAX_KANBAN_CUSTOM_FIELD_BADGES = 3` (`+N more` tooltip).** Matches Linear/Jira/Asana card density conventions so adding structured fields does not bloat column heights.
+3. **Pure regex HTTP(S) URL validator in `@boardly/shared-types` and shared `:id` route naming.** Avoiding global `URL` keeps `packages/shared-types` compatible with lib-restricted `tsconfig` environments, and mounting `/v1/boards/:id/custom-fields` rather than `/:boardId/...` avoids Elysia's `memoirist` radix parameter conflict with `boardRoutes`.
+
+**Alternatives considered.** Storing values directly inside `cards.custom_fields` JSONB without foreign-key cascades (rejected: stale orphan keys remain when definitions are deleted and Drizzle snapshot conflicts with `patch.ts`); allowing unlimited badges on Kanban cards (rejected: degrades board scannability and virtualization height stability).
+
+**Consequences.** Any deleted custom field cascades its card values automatically in Postgres, `GET /v1/boards/:id/full` remains single-query-batched, and both board-level and org-wide field definitions share one validation and rendering pipeline.

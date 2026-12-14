@@ -7,3 +7,4 @@ export * from './docs';
 export * from './huddles';
 export * from './ai';
 export * from './office';
+export * from './customFields';

@@ -50,6 +50,9 @@ const AutomationsModal = lazy(() =>
 const FormBuilderModal = lazy(() =>
   import('../components/board/FormBuilderModal').then((m) => ({ default: m.FormBuilderModal }))
 );
+const CustomFieldsModal = lazy(() =>
+  import('../components/board/CustomFieldsModal').then((m) => ({ default: m.CustomFieldsModal }))
+);
 const CreateTaskModal = lazy(() =>
   import('../components/board/CreateTaskModal').then((m) => ({ default: m.CreateTaskModal }))
 );
@@ -395,6 +398,7 @@ export function BoardView() {
   const user = useAuthStore((state) => state.user);
   const [isAutomationsOpen, setIsAutomationsOpen] = useState(false);
   const [isFormsOpen, setIsFormsOpen] = useState(false);
+  const [isCustomFieldsOpen, setIsCustomFieldsOpen] = useState(false);
   const [createTaskConfig, setCreateTaskConfig] = useState<{
     isOpen: boolean;
     initialData?: {
@@ -503,6 +507,7 @@ export function BoardView() {
         }
         onOpenForms={() => setIsFormsOpen(true)}
         onOpenAutomations={() => setIsAutomationsOpen(true)}
+        onOpenCustomFields={() => setIsCustomFieldsOpen(true)}
       />
 
       <div className="flex-1 overflow-x-auto pb-4 pt-1">
@@ -574,6 +579,7 @@ export function BoardView() {
                   key={list.id}
                   list={list}
                   boardId={boardId!}
+                  customFieldDefinitions={full?.customFieldDefinitions}
                   isDraggingActive={!!activeCard}
                   onAddCard={handleColumnAddCard}
                   onReplaceCard={handleColumnReplaceCard}
@@ -601,7 +607,11 @@ export function BoardView() {
             <DragOverlay dropAnimation={dropAnimation}>
               {activeCard ? (
                 <div className="w-[85vw] max-w-72 sm:w-72 pointer-events-none">
-                  <KanbanCardView card={activeCard} isOverlay />
+                  <KanbanCardView
+                    card={activeCard}
+                    customFieldDefinitions={full?.customFieldDefinitions}
+                    isOverlay
+                  />
                 </div>
               ) : null}
             </DragOverlay>
@@ -639,6 +649,15 @@ export function BoardView() {
                 lists={lists}
                 isOpen={isFormsOpen}
                 onClose={() => setIsFormsOpen(false)}
+              />
+            </Suspense>
+          )}
+          {isCustomFieldsOpen && (
+            <Suspense fallback={<RouteFallback label="Loading custom fields…" />}>
+              <CustomFieldsModal
+                boardId={boardId}
+                isOpen={isCustomFieldsOpen}
+                onClose={() => setIsCustomFieldsOpen(false)}
               />
             </Suspense>
           )}

@@ -351,6 +351,13 @@
       "when": 1797228805452,
       "tag": "0049_peaceful_black_tom",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797230628235,
+      "tag": "0050_fine_agent_brand",
+      "breakpoints": true
     }
   ]
 }

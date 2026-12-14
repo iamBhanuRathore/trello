@@ -39,6 +39,7 @@ interface TaskActionRibbonProps {
     subtasks?: number;
     tags?: number;
     timeLogs?: number;
+    customFields?: number;
   };
 }
 
@@ -149,6 +150,7 @@ export function TaskActionRibbon({
       id: 'custom-fields',
       label: 'Custom fields',
       icon: <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />,
+      count: counts?.customFields,
     },
   ];
 

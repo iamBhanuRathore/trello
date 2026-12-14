@@ -1880,6 +1880,51 @@ export const officeLayouts = pgTable('office_layouts', {
 });
 ```
 
+### `custom_field_definitions` & `card_custom_field_values`
+
+```typescript
+export const customFieldDefinitions = pgTable(
+  'custom_field_definitions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 80 }).notNull(),
+    type: varchar('type', { length: 24 }).$type<CustomFieldType>().notNull(),
+    options: jsonb('options').$type<CustomFieldOption[]>().notNull().default([]),
+    showOnCard: boolean('show_on_card').notNull().default(true),
+    position: integer('position').notNull().default(0),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('custom_field_defs_org_board_idx').on(t.organizationId, t.boardId)]
+);
+
+export const cardCustomFieldValues = pgTable(
+  'card_custom_field_values',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    fieldId: uuid('field_id')
+      .notNull()
+      .references(() => customFieldDefinitions.id, { onDelete: 'cascade' }),
+    value: jsonb('value').$type<CustomFieldValue>(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('card_custom_field_values_card_field_idx').on(t.cardId, t.fieldId),
+    index('card_custom_field_values_org_card_idx').on(t.organizationId, t.cardId),
+  ]
+);
+```
+
 ---
 
 ## Drizzle Config Reference

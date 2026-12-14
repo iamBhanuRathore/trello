@@ -24,7 +24,8 @@ import {
   copyTextToClipboard,
 } from '../../utils/taskIdentifier';
 import { toast } from 'sonner';
-import type { PermissionKey } from '@boardly/shared-types';
+import type { PermissionKey, CustomFieldDefinition } from '@boardly/shared-types';
+import { formatCustomFieldDisplay } from '@boardly/shared-types';
 import { usePermissions, permissionReason } from '../../hooks/usePermissions';
 
 // Extracted Domain Subcomponents
@@ -34,6 +35,7 @@ import { TaskAiSummaryCard } from './task-detail/TaskAiSummaryCard';
 import { TaskMetadataGrid } from './task-detail/TaskMetadataGrid';
 import { TaskSubtasksCard } from './task-detail/TaskSubtasksCard';
 import { TaskCustomFieldsCard } from './task-detail/TaskCustomFieldsCard';
+import { TaskCustomFieldsSection } from './TaskCustomFieldsSection';
 import { TaskTimeTrackingCard } from './task-detail/TaskTimeTrackingCard';
 import { TaskChecklistsCard } from './task-detail/TaskChecklistsCard';
 import { TaskAttachmentsCard } from './task-detail/TaskAttachmentsCard';
@@ -1193,6 +1195,16 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
               }}
             />
 
+            {/* Board & Org Custom Fields */}
+            {cardId && card.boardId && (
+              <TaskCustomFieldsSection
+                cardId={cardId}
+                boardId={card.boardId}
+                definitions={card.customFieldDefinitions ?? []}
+                values={card.customFields ?? {}}
+              />
+            )}
+
             {/* Quick Navigation Ribbon */}
             <TaskActionRibbon
               onSelectSection={handleScrollToSection}
@@ -1204,6 +1216,11 @@ export const TaskDetailView = forwardRef<TaskDetailViewHandle, TaskDetailViewPro
                 subtasks: subtasks.length,
                 tags: card.labels?.length,
                 timeLogs: timeTrackingData?.timeLogs?.length,
+                customFields: (
+                  (card.customFieldDefinitions ?? []) as CustomFieldDefinition[]
+                ).filter(
+                  (def) => formatCustomFieldDisplay(def, card.customFields?.[def.id]) !== null
+                ).length,
               }}
             />
           </div>
