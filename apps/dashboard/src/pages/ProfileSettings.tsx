@@ -26,6 +26,7 @@ import {
   Info,
 } from 'lucide-react';
 import { useDialogClose } from '../hooks/useDialogClose';
+import { TwoFactorSettingsCard } from '../components/settings/TwoFactorSettingsCard';
 
 const PRESET_AVATARS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
@@ -618,6 +619,8 @@ export function ProfileSettings() {
                   </div>
                 </form>
               </div>
+
+              <TwoFactorSettingsCard hasPassword={Boolean(profile?.hasPassword)} />
 
               {/* ─── Assigned Permissions & Access Matrix Card ─── */}
               <div className="p-6 rounded-2xl border border-border bg-card/60 backdrop-blur-sm space-y-4 shadow-sm">

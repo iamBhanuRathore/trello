@@ -11,7 +11,11 @@ import {
 import { httpError, permissionListFor, type RefreshContext } from './auth-common';
 import { issueTokenPair } from './auth-tokens';
 import { logger } from '../../lib/logger';
-import { signOnboardingToken, verifyOnboardingToken } from '../../middleware/auth';
+import {
+  signMfaChallengeToken,
+  signOnboardingToken,
+  verifyOnboardingToken,
+} from '../../middleware/auth';
 
 type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -200,6 +204,26 @@ export async function signIn(db: Database, input: SignInInput, ctx: RefreshConte
     throw httpError(401, 'Invalid email or password');
   }
 
+  if (user.twoFactorEnabled) {
+    const mfaToken = await signMfaChallengeToken({ userId: user.id, email: user.email });
+    throw httpError(409, 'Two-factor authentication code required', {
+      code: 'MFA_REQUIRED',
+      mfaToken,
+    });
+  }
+
+  return finalizePasswordSignIn(db, user, ctx);
+}
+
+/**
+ * Completes sign-in once primary credentials (and optional TOTP challenge) are verified.
+ * Shared by `signIn` and `verifyTwoFactorLogin`.
+ */
+export async function finalizePasswordSignIn(
+  db: Database,
+  user: typeof users.$inferSelect,
+  ctx: RefreshContext = {}
+) {
   // Find active non-deleted org memberships for this user.
   const memberships = await db
     .select({

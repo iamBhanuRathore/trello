@@ -2161,3 +2161,17 @@ Two decisions inside it worth recording:
 **Alternatives considered.** Issuing an ordinary JWT with `organizationId: ''` and relying on route allowlists (rejected: repeats the exact ambient empty-org token hazard); blocking login cleanly without a self-serve recovery route (rejected: leaves removed-org users locked out).
 
 **Consequences.** Regular user JWTs always carry a non-empty, server-verified active `organizationId`, and accounts removed from their only organization self-recover cleanly through `/select-org`.
+
+## 2026-12-14 (10) — Two-Factor Authentication: Pure Crypto TOTP, Scoped `mfaToken`, and Matrix SVG QR
+
+**Context:** Boardly's `users` table carried dormant `twoFactorEnabled` and `twoFactorSecret` columns without TOTP generation, MFA login challenge enforcement, recovery codes, or user settings controls.
+
+**Decision:**
+
+1. **Zero-dependency `node:crypto` RFC 6238 TOTP (`totp.ts`) + AES-256-GCM at rest (`secret-box.ts`).** Using `createHmac('sha1', ...)` with Base32 helpers and `timingSafeEqual` avoids external runtime OTP library dependencies while supporting `±1` 30-second step tolerance and replay rejection via atomic compare-and-set updates on `two_factor_last_step`. Pending setups stay isolated in `two_factor_pending_secret` until confirmed.
+2. **Audience-isolated `mfaToken` (`aud: 'boardly-mfa'`, 5m TTL) before session or org checks.** Returning `409 MFA_REQUIRED` right after password verification avoids leaking org-membership status before the second factor succeeds, while preventing `mfaToken` from ever authenticating normal API or WebSocket endpoints.
+3. **Pure React SVG `<rect>` matrix renderer (`QrCodeSvg.tsx`).** Building the QR SVG directly from `QRCode.create(uri).modules` eliminates `dangerouslySetInnerHTML` and `data:` image URIs that conflict with strict CSP directives.
+
+**Alternatives considered.** Rendering `<img src="data:image/png;base64,...">` (rejected: conflicts with strict CSP `img-src`); trusting an external QR image API (rejected: leaks raw TOTP secrets to third-party servers); allowing TOTP setup to write directly into active `twoFactorSecret` (rejected: mid-setup failures could leave incomplete secrets).
+
+**Consequences.** Any user can protect password logins with 1Password / Google Authenticator / Authy and 8 single-use backup codes without third-party MFA vendor dependencies; WorkOS Enterprise SSO continues delegating MFA policy to the enterprise IdP.

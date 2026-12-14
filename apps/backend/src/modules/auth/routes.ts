@@ -15,6 +15,12 @@ import {
   getInvitationInfo,
   acceptInvitation,
   createOrganizationForOnboarding,
+  getTwoFactorStatus,
+  beginTwoFactorSetup,
+  confirmTwoFactorSetup,
+  regenerateTwoFactorRecoveryCodes,
+  disableTwoFactor,
+  verifyTwoFactorLogin,
   durationToMs,
   refreshLifetimes,
   httpError,
@@ -329,6 +335,30 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
     }
   )
 
+  // POST /v1/auth/2fa/verify-login
+  .post(
+    '/2fa/verify-login',
+    async ({ body, set, request }) => {
+      try {
+        const result = await verifyTwoFactorLogin(db, body, refreshContext(request));
+        set.headers['Set-Cookie'] = refreshCookieHeader(
+          result.refreshToken,
+          result.user.isPlatformAdmin
+        );
+        return result;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        mfaToken: t.String({ minLength: 1 }),
+        code: t.String({ minLength: 4, maxLength: 32 }),
+      }),
+      detail: { summary: 'Complete sign-in using a 6-digit TOTP code or backup recovery code' },
+    }
+  )
+
   // ── Protected auth routes ──────────────────────────────────────────────────
   .use(authPlugin)
 
@@ -419,5 +449,89 @@ export const authRoutes = new Elysia({ prefix: '/auth', tags: ['Auth'] })
     },
     {
       detail: { summary: 'Get current user role and detailed RBAC permission matrix' },
+    }
+  )
+
+  // GET /v1/auth/2fa/status
+  .get(
+    '/2fa/status',
+    async ({ user, set }) => {
+      try {
+        return await getTwoFactorStatus(db, user.userId);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      detail: {
+        summary: 'Get two-factor authentication status and remaining recovery codes count',
+      },
+    }
+  )
+
+  // POST /v1/auth/2fa/setup
+  .post(
+    '/2fa/setup',
+    async ({ user, set }) => {
+      try {
+        return await beginTwoFactorSetup(db, user.userId);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    { detail: { summary: 'Generate pending TOTP secret & otpauth URI for authenticator setup' } }
+  )
+
+  // POST /v1/auth/2fa/enable
+  .post(
+    '/2fa/enable',
+    async ({ user, body, set }) => {
+      try {
+        return await confirmTwoFactorSetup(db, user.userId, body.code);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({ code: t.String({ minLength: 6, maxLength: 12 }) }),
+      detail: { summary: 'Confirm live TOTP code, enable 2FA, and return 8 backup recovery codes' },
+    }
+  )
+
+  // POST /v1/auth/2fa/recovery-codes
+  .post(
+    '/2fa/recovery-codes',
+    async ({ user, body, set }) => {
+      try {
+        return await regenerateTwoFactorRecoveryCodes(db, user.userId, body);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        password: t.Optional(t.String()),
+        code: t.String({ minLength: 6, maxLength: 12 }),
+      }),
+      detail: { summary: 'Regenerate single-use 2FA backup recovery codes' },
+    }
+  )
+
+  // POST /v1/auth/2fa/disable
+  .post(
+    '/2fa/disable',
+    async ({ user, body, set }) => {
+      try {
+        return await disableTwoFactor(db, user.userId, body);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    },
+    {
+      body: t.Object({
+        password: t.Optional(t.String()),
+        code: t.String({ minLength: 4, maxLength: 32 }),
+      }),
+      detail: { summary: 'Disable two-factor authentication for the authenticated user' },
     }
   );

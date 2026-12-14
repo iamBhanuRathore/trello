@@ -14,6 +14,12 @@ import {
   signOut,
   getMe,
   createOrganizationForOnboarding,
+  beginTwoFactorSetup,
+  confirmTwoFactorSetup,
+  verifyTwoFactorLogin,
+  disableTwoFactor,
+  computeTotpCode,
+  totpStepAt,
 } from './service';
 import { deleteTestOrg, deleteTestUser, deleteTestUserTokens } from '../../test-utils';
 import { eq } from 'drizzle-orm';
@@ -211,5 +217,57 @@ describe('getMe', () => {
     expect(result.email).toBe('alice@test.example');
     expect(result.organizationId).toBe(organization.id);
     expect(result.role).toBe('org_owner');
+  });
+});
+
+describe('two-factor authentication lifecycle', () => {
+  it('enables TOTP, enforces 409 MFA_REQUIRED on signIn, verifies TOTP & single-use recovery code, and disables cleanly', async () => {
+    const { user } = await signUp(db, validSignUp);
+
+    const setup = await beginTwoFactorSetup(db, user.id);
+    expect(setup.secret).toBeString();
+    expect(setup.otpauthUri).toContain('otpauth://totp/');
+
+    const step1 = totpStepAt(Date.now());
+    const enabled = await confirmTwoFactorSetup(db, user.id, computeTotpCode(setup.secret, step1));
+    expect(enabled.enabled).toBe(true);
+    expect(enabled.recoveryCodes).toHaveLength(8);
+
+    // Sign-in must now challenge with 409 MFA_REQUIRED
+    let mfaErr: any;
+    try {
+      await signIn(db, { email: validSignUp.email, password: validSignUp.password });
+    } catch (err) {
+      mfaErr = err;
+    }
+    expect(mfaErr?.status).toBe(409);
+    expect(mfaErr?.details?.code).toBe('MFA_REQUIRED');
+    expect(mfaErr?.details?.mfaToken).toBeString();
+
+    const backup = enabled.recoveryCodes[0]!;
+    const recoveredLogin = await verifyTwoFactorLogin(db, {
+      mfaToken: mfaErr.details.mfaToken,
+      code: backup,
+    });
+    expect(recoveredLogin.accessToken).toBeString();
+    expect(recoveredLogin.user.twoFactorEnabled).toBe(true);
+
+    // Same backup code cannot be used twice
+    await expect(
+      verifyTwoFactorLogin(db, {
+        mfaToken: mfaErr.details.mfaToken,
+        code: backup,
+      })
+    ).rejects.toMatchObject({ status: 401 });
+
+    await disableTwoFactor(db, user.id, {
+      password: validSignUp.password,
+      code: enabled.recoveryCodes[1]!,
+    });
+    const postDisable = await signIn(db, {
+      email: validSignUp.email,
+      password: validSignUp.password,
+    });
+    expect(postDisable.user.twoFactorEnabled).toBe(false);
   });
 });

@@ -8,3 +8,5 @@ export * from './auth-tokens';
 export * from './auth-lifecycle';
 export * from './auth-user';
 export * from './auth-invitations';
+export * from './auth-2fa';
+export * from './totp';

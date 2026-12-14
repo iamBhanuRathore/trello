@@ -23,11 +23,17 @@ const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET);
 const JWT_ISSUER = 'boardly';
 const JWT_AUDIENCE = 'boardly-api';
 const JWT_ONBOARDING_AUDIENCE = 'boardly-onboarding';
+const JWT_MFA_AUDIENCE = 'boardly-mfa';
 
 export interface OnboardingContext {
   userId: string;
   email: string;
   name: string;
+}
+
+export interface MfaChallengeContext {
+  userId: string;
+  email: string;
 }
 
 export interface AuthContext {
@@ -205,6 +211,49 @@ export async function verifyOnboardingToken(token: string): Promise<OnboardingCo
     throw new Error('Invalid onboarding token payload');
   }
   return { userId, email, name };
+}
+
+/**
+ * Signs a short-lived MFA challenge token issued after primary credential
+ * checks pass for a user with `twoFactorEnabled === true`.
+ */
+export async function signMfaChallengeToken(payload: MfaChallengeContext): Promise<string> {
+  return new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    scope: 'mfa_challenge',
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_MFA_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(JWT_SECRET);
+}
+
+/**
+ * Verifies a scoped MFA challenge token. Rejects API tokens, onboarding tokens,
+ * and expired or tampered tokens.
+ */
+export async function verifyMfaChallengeToken(token: string): Promise<MfaChallengeContext> {
+  const { payload } = await jwtVerify(token, JWT_SECRET, {
+    issuer: JWT_ISSUER,
+    audience: JWT_MFA_AUDIENCE,
+  });
+  const { userId, email, scope } = payload as {
+    userId?: unknown;
+    email?: unknown;
+    scope?: unknown;
+  };
+  if (
+    scope !== 'mfa_challenge' ||
+    typeof userId !== 'string' ||
+    userId.length === 0 ||
+    typeof email !== 'string'
+  ) {
+    throw new Error('Invalid MFA challenge token payload');
+  }
+  return { userId, email };
 }
 
 /**
